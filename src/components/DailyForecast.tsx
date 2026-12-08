@@ -10,6 +10,7 @@ import {
   getCardinalDirection,
   getWmoInfo,
 } from '../utils/meteoPhysics';
+import { triggerHaptic } from '../utils/nativeBridge';
 import { WeatherIcon } from './WeatherIcon';
 
 interface DailyForecastProps {
@@ -18,7 +19,8 @@ interface DailyForecastProps {
 }
 
 export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units }) => {
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(0);
+  // Todos colapsados al inicio para ver la semana completa sin scroll
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const { daily } = forecast;
 
   const globalMin = Math.min(...daily.temperature_2m_min);
@@ -26,18 +28,18 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
   const totalSpan = Math.max(1, globalMax - globalMin);
 
   return (
-    <section className="panel-card glass-panel">
-      <div className="panel-header">
+    <section className="panel-card panel-compact glass-panel">
+      <div className="panel-header panel-header-tight">
         <div className="panel-title-wrap">
-          <CalendarDays size={18} className="text-sky" />
+          <CalendarDays size={17} className="text-sky" />
           <div>
-            <h2>Pronóstico Extendido a 10 Días</h2>
-            <p className="panel-subtitle">Rango térmico diario, precipitación acumulada, viento dominante y detalle sinóptico</p>
+            <h2>Pronóstico a 10 Días</h2>
+            <p className="panel-subtitle">Toca cualquier día para ver viento, UV y radiación solar</p>
           </div>
         </div>
       </div>
 
-      <div className="daily-list">
+      <div className="daily-list daily-list-compact">
         {daily.time.map((dateStr, idx) => {
           const tMin = daily.temperature_2m_min[idx];
           const tMax = daily.temperature_2m_max[idx];
@@ -53,19 +55,21 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
             <div key={dateStr} className={`daily-item ${isOpen ? 'expanded' : ''}`}>
               <button
                 type="button"
-                className="daily-row-btn"
-                onClick={() => setExpandedIdx(isOpen ? null : idx)}
+                className="daily-row-btn daily-row-compact"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setExpandedIdx(isOpen ? null : idx);
+                }}
                 aria-expanded={isOpen}
               >
                 <div className="daily-day">
                   <strong>{formatDayLabel(dateStr, idx)}</strong>
-                  <span className="daily-cond">{wmo.shortLabel}</span>
                 </div>
 
                 <div className="daily-icon-pop">
-                  <WeatherIcon code={code} size={22} />
+                  <WeatherIcon code={code} size={19} />
                   <span className="mono pop-val">
-                    <Droplets size={12} /> {Math.round(pop)}%
+                    <Droplets size={11} /> {Math.round(pop)}%
                   </span>
                 </div>
 
@@ -81,31 +85,30 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
                 </div>
 
                 <div className="daily-extra mono">
-                  <span>{formatPrecip(precip, units)}</span>
-                  {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </div>
               </button>
 
               {isOpen && (
                 <div className="daily-detail">
                   <p className="daily-detail-desc">
-                    <strong>{wmo.label}.</strong> {wmo.advice}
+                    <strong>{wmo.label}.</strong> Lluvia acumulada: {formatPrecip(precip, units)}. {wmo.advice}
                   </p>
                   <div className="daily-detail-grid mono">
                     <span>
-                      Sensación térmica: {formatTemp(daily.apparent_temperature_min[idx], units, 0)} /{' '}
+                      ST: {formatTemp(daily.apparent_temperature_min[idx], units, 0)} /{' '}
                       {formatTemp(daily.apparent_temperature_max[idx], units, 0)}
                     </span>
                     <span>
-                      <Wind size={13} /> Viento máx: {formatSpeed(daily.wind_speed_10m_max[idx], units)} (Rachas{' '}
+                      <Wind size={13} /> {formatSpeed(daily.wind_speed_10m_max[idx], units)} (G{' '}
                       {formatSpeed(daily.wind_gusts_10m_max[idx], units)},{' '}
                       {getCardinalDirection(daily.wind_direction_10m_dominant[idx])})
                     </span>
                     <span>
-                      <Sun size={13} /> UV máx: {(daily.uv_index_max[idx] ?? 0).toFixed(1)}
+                      <Sun size={13} /> UV {(daily.uv_index_max[idx] ?? 0).toFixed(1)}
                     </span>
                     <span>
-                      Luz: {formatLocalTime(daily.sunrise[idx])} → {formatLocalTime(daily.sunset[idx])}
+                      Luz {formatLocalTime(daily.sunrise[idx])} → {formatLocalTime(daily.sunset[idx])}
                     </span>
                   </div>
                 </div>
@@ -117,3 +120,5 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
     </section>
   );
 };
+
+export default DailyForecast;

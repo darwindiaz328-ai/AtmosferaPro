@@ -21,6 +21,7 @@ interface HourlyForecastChartProps {
 }
 
 type ChartMode = 'temp' | 'precip' | 'wind' | 'pressure' | 'convection';
+type ViewKind = 'strip' | 'chart';
 
 interface HourPoint {
   time: string;
@@ -39,6 +40,7 @@ interface HourPoint {
 
 export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ forecast, units }) => {
   const [mode, setMode] = useState<ChartMode>('temp');
+  const [viewKind, setViewKind] = useState<ViewKind>('strip');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const hours: HourPoint[] = useMemo(() => {
@@ -68,11 +70,11 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
   const activePoint = hours[activeIdx];
 
   const width = 920;
-  const height = 230;
-  const padL = 48;
-  const padR = 20;
-  const padT = 22;
-  const padB = 34;
+  const height = 160;
+  const padL = 44;
+  const padR = 18;
+  const padT = 16;
+  const padB = 28;
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
 
@@ -105,9 +107,9 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         maxV,
         unitLabel: getTempUnitSymbol(units),
         series: [
-          { label: 'Temperatura', color: '#38bdf8', path: buildPath(tVals, minV, maxV), vals: tVals, dashed: false },
-          { label: 'Sensación', color: '#f59e0b', path: buildPath(aVals, minV, maxV), vals: aVals, dashed: true },
-          { label: 'Punto de rocío', color: '#34d399', path: buildPath(dVals, minV, maxV), vals: dVals, dashed: false },
+          { label: 'Temp', color: '#38bdf8', path: buildPath(tVals, minV, maxV), dashed: false },
+          { label: 'Sensación', color: '#f59e0b', path: buildPath(aVals, minV, maxV), dashed: true },
+          { label: 'Rocío', color: '#34d399', path: buildPath(dVals, minV, maxV), dashed: false },
         ],
         bars: null as number[] | null,
       };
@@ -122,10 +124,9 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         maxV: 100,
         unitLabel: '%',
         series: [
-          { label: 'Prob. lluvia (%)', color: '#38bdf8', path: buildPath(pops, 0, 100), vals: pops, dashed: false },
+          { label: 'Prob. lluvia', color: '#38bdf8', path: buildPath(pops, 0, 100), dashed: false },
         ],
         bars: rains.map((r) => (r / maxRain) * innerH),
-        maxRain,
       };
     }
 
@@ -139,8 +140,8 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         maxV,
         unitLabel: getSpeedUnitSymbol(units),
         series: [
-          { label: 'Viento sostenido', color: '#22d3ee', path: buildPath(wVals, minV, maxV), vals: wVals, dashed: false },
-          { label: 'Rachas máx.', color: '#f97316', path: buildPath(gVals, minV, maxV), vals: gVals, dashed: true },
+          { label: 'Viento', color: '#22d3ee', path: buildPath(wVals, minV, maxV), dashed: false },
+          { label: 'Rachas', color: '#f97316', path: buildPath(gVals, minV, maxV), dashed: true },
         ],
         bars: null,
       };
@@ -155,13 +156,12 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         maxV,
         unitLabel: 'hPa',
         series: [
-          { label: 'Presión MSL', color: '#a78bfa', path: buildPath(pVals, minV, maxV), vals: pVals, dashed: false },
+          { label: 'Presión', color: '#a78bfa', path: buildPath(pVals, minV, maxV), dashed: false },
         ],
         bars: null,
       };
     }
 
-    // convection
     const capeVals = hours.map((h) => h.cape);
     const uvScaled = hours.map((h) => h.uv * 150);
     const maxCape = Math.max(500, Math.ceil(Math.max(...capeVals, ...uvScaled) * 1.1));
@@ -170,8 +170,8 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
       maxV: maxCape,
       unitLabel: 'J/kg',
       series: [
-        { label: 'CAPE (J/kg)', color: '#f43f5e', path: buildPath(capeVals, 0, maxCape), vals: capeVals, dashed: false },
-        { label: 'UV (escalado ×150)', color: '#facc15', path: buildPath(uvScaled, 0, maxCape), vals: uvScaled, dashed: true },
+        { label: 'CAPE', color: '#f43f5e', path: buildPath(capeVals, 0, maxCape), dashed: false },
+        { label: 'UV×150', color: '#facc15', path: buildPath(uvScaled, 0, maxCape), dashed: true },
       ],
       bars: null,
     };
@@ -180,186 +180,205 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
   const getX = (i: number) =>
     padL + (hours.length > 1 ? (i / (hours.length - 1)) * innerW : innerW / 2);
 
+  const focusedSummary = useMemo(() => {
+    if (!activePoint) return '';
+    switch (mode) {
+      case 'temp':
+        return `T ${formatTemp(activePoint.tempC, units)} · ST ${formatTemp(activePoint.apparentC, units)} · Rocío ${formatTemp(activePoint.dewPointC, units)}`;
+      case 'precip':
+        return `Lluvia ${formatPrecip(activePoint.precipMm, units)} · Prob. ${Math.round(activePoint.popPct)}%`;
+      case 'wind':
+        return `Viento ${formatSpeed(activePoint.windKmh, units)} · Rachas ${formatSpeed(activePoint.gustKmh, units)}`;
+      case 'pressure':
+        return `Presión MSL ${formatPressure(activePoint.pressureHpa, units)}`;
+      case 'convection':
+        return `CAPE ${Math.round(activePoint.cape)} J/kg · UV ${activePoint.uv.toFixed(1)}`;
+    }
+  }, [activePoint, mode, units]);
+
   return (
-    <section className="panel-card glass-panel">
-      <div className="panel-header">
+    <section className="panel-card panel-compact glass-panel">
+      <div className="panel-header panel-header-tight">
         <div className="panel-title-wrap">
-          <BarChart3 size={18} className="text-sky" />
-          <div>
-            <h2>Evolución Horaria Sinóptica (48 Horas)</h2>
-            <p className="panel-subtitle">Pase el cursor o toque cualquier punto para inspeccionar variables horarias exactas</p>
-          </div>
+          <BarChart3 size={17} className="text-sky" />
+          <h2>Próximas 48 Horas</h2>
         </div>
 
-        <div className="chart-tabs" role="tablist">
-          {[
-            { id: 'temp', label: 'Temperatura' },
-            { id: 'precip', label: 'Lluvia / Prob.' },
-            { id: 'wind', label: 'Viento / Rachas' },
-            { id: 'pressure', label: 'Presión' },
-            { id: 'convection', label: 'CAPE / UV' },
-          ].map((tab) => (
+        <div className="segmented-mini" role="tablist" aria-label="Modo de vista horaria">
+          <button
+            type="button"
+            className={viewKind === 'strip' ? 'active' : ''}
+            onClick={() => setViewKind('strip')}
+          >
+            Hora a hora
+          </button>
+          <button
+            type="button"
+            className={viewKind === 'chart' ? 'active' : ''}
+            onClick={() => setViewKind('chart')}
+          >
+            Curva 48h
+          </button>
+        </div>
+      </div>
+
+      {viewKind === 'strip' ? (
+        <div className="hourly-strip">
+          {hours.slice(0, 24).map((h, i) => (
             <button
-              key={tab.id}
+              key={h.time}
               type="button"
-              role="tab"
-              aria-selected={mode === tab.id}
-              className={mode === tab.id ? 'active' : ''}
-              onClick={() => setMode(tab.id as ChartMode)}
+              className={`hourly-chip ${activeIdx === i ? 'active' : ''}`}
+              onClick={() => setHoverIdx(i)}
             >
-              {tab.label}
+              <span className="mono">{formatLocalTime(h.time)}</span>
+              <WeatherIcon code={h.code} size={20} />
+              <strong className="mono">{formatTemp(h.tempC, units, 0)}</strong>
+              <span className="chip-pop mono">{Math.round(h.popPct)}%</span>
             </button>
           ))}
         </div>
-      </div>
-
-      {activePoint && (
-        <div className="chart-inspector mono">
-          <div className="inspector-time">
-            <WeatherIcon code={activePoint.code} size={18} />
-            <strong>{activePoint.time.replace('T', ' · ')}</strong>
+      ) : (
+        <>
+          <div className="chart-tabs" role="tablist">
+            {[
+              { id: 'temp', label: 'Temp' },
+              { id: 'precip', label: 'Lluvia' },
+              { id: 'wind', label: 'Viento' },
+              { id: 'pressure', label: 'Presión' },
+              { id: 'convection', label: 'CAPE/UV' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === tab.id}
+                className={mode === tab.id ? 'active' : ''}
+                onClick={() => setMode(tab.id as ChartMode)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
-          <div className="inspector-metrics">
-            <span>T: {formatTemp(activePoint.tempC, units)}</span>
-            <span>ST: {formatTemp(activePoint.apparentC, units)}</span>
-            <span>Rocío: {formatTemp(activePoint.dewPointC, units)}</span>
-            <span>Lluvia: {formatPrecip(activePoint.precipMm, units)} ({Math.round(activePoint.popPct)}%)</span>
-            <span>Viento: {formatSpeed(activePoint.windKmh, units)} (G {formatSpeed(activePoint.gustKmh, units)})</span>
-            <span>P: {formatPressure(activePoint.pressureHpa, units)}</span>
-            <span>CAPE: {Math.round(activePoint.cape)} J/kg</span>
-            <span>UV: {activePoint.uv.toFixed(1)}</span>
-          </div>
-        </div>
-      )}
 
-      {chartData && (
-        <div className="svg-chart-wrap">
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            className="hourly-svg"
-            onMouseLeave={() => setHoverIdx(null)}
-          >
-            {/* Líneas horizontales de guía */}
-            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-              const y = padT + innerH * ratio;
-              const val = chartData.maxV - (chartData.maxV - chartData.minV) * ratio;
-              return (
-                <g key={ratio}>
-                  <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="rgba(148,163,184,0.14)" strokeDasharray="3 3" />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" className="svg-axis-text">
-                    {Math.round(val)}
-                  </text>
-                </g>
-              );
-            })}
+          {activePoint && (
+            <div className="chart-inspector chart-inspector-single mono">
+              <span className="inspector-time">
+                <WeatherIcon code={activePoint.code} size={16} />
+                <strong>{formatLocalTime(activePoint.time)}</strong>
+              </span>
+              <span className="inspector-focused">{focusedSummary}</span>
+            </div>
+          )}
 
-            {/* Barras de precipitación en modo lluvia */}
-            {chartData.bars &&
-              chartData.bars.map((barH, i) => {
-                const x = getX(i);
-                const bw = Math.max(4, innerW / hours.length - 3);
-                return (
-                  <rect
-                    key={`bar-${i}`}
-                    x={x - bw / 2}
-                    y={padT + innerH - barH}
-                    width={bw}
-                    height={barH}
-                    rx={2}
-                    fill="rgba(56, 189, 248, 0.35)"
+          {chartData && (
+            <div className="svg-chart-wrap">
+              <svg
+                viewBox={`0 0 ${width} ${height}`}
+                className="hourly-svg"
+                onMouseLeave={() => setHoverIdx(null)}
+              >
+                {[0, 0.5, 1].map((ratio) => {
+                  const y = padT + innerH * ratio;
+                  const val = chartData.maxV - (chartData.maxV - chartData.minV) * ratio;
+                  return (
+                    <g key={ratio}>
+                      <line
+                        x1={padL}
+                        y1={y}
+                        x2={width - padR}
+                        y2={y}
+                        stroke="rgba(148,163,184,0.14)"
+                        strokeDasharray="3 3"
+                      />
+                      <text x={padL - 8} y={y + 4} textAnchor="end" className="svg-axis-text">
+                        {Math.round(val)}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {chartData.bars &&
+                  chartData.bars.map((barH, i) => {
+                    const x = getX(i);
+                    const bw = Math.max(4, innerW / hours.length - 3);
+                    return (
+                      <rect
+                        key={`bar-${i}`}
+                        x={x - bw / 2}
+                        y={padT + innerH - barH}
+                        width={bw}
+                        height={barH}
+                        rx={2}
+                        fill="rgba(56, 189, 248, 0.35)"
+                      />
+                    );
+                  })}
+
+                {chartData.series.map((s) => (
+                  <path
+                    key={s.label}
+                    d={s.path}
+                    fill="none"
+                    stroke={s.color}
+                    strokeWidth={2.5}
+                    strokeDasharray={s.dashed ? '6 4' : undefined}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
-                );
-              })}
+                ))}
 
-            {/* Curvas */}
-            {chartData.series.map((s) => (
-              <path
-                key={s.label}
-                d={s.path}
-                fill="none"
-                stroke={s.color}
-                strokeWidth={2.5}
-                strokeDasharray={s.dashed ? '6 4' : undefined}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ))}
+                {hours.map((h, i) => {
+                  if (i % 6 !== 0) return null;
+                  const x = getX(i);
+                  return (
+                    <text key={`x-${i}`} x={x} y={height - 6} textAnchor="middle" className="svg-axis-text">
+                      {formatLocalTime(h.time)}
+                    </text>
+                  );
+                })}
 
-            {/* Etiquetas eje X cada 6h */}
-            {hours.map((h, i) => {
-              if (i % 6 !== 0) return null;
-              const x = getX(i);
-              return (
-                <text key={`x-${i}`} x={x} y={height - 10} textAnchor="middle" className="svg-axis-text">
-                  {formatLocalTime(h.time)}
-                </text>
-              );
-            })}
+                {activePoint && (
+                  <line
+                    x1={getX(activeIdx)}
+                    y1={padT}
+                    x2={getX(activeIdx)}
+                    y2={padT + innerH}
+                    stroke="rgba(226, 232, 240, 0.45)"
+                    strokeWidth={1.2}
+                  />
+                )}
 
-            {/* Cursor activo */}
-            {activePoint && (
-              <line
-                x1={getX(activeIdx)}
-                y1={padT}
-                x2={getX(activeIdx)}
-                y2={padT + innerH}
-                stroke="rgba(226, 232, 240, 0.45)"
-                strokeWidth={1.2}
-              />
-            )}
+                {hours.map((_, i) => {
+                  const x = getX(i);
+                  const sliceW = innerW / Math.max(1, hours.length);
+                  return (
+                    <rect
+                      key={`hit-${i}`}
+                      x={x - sliceW / 2}
+                      y={padT}
+                      width={sliceW}
+                      height={innerH}
+                      fill="transparent"
+                      onMouseEnter={() => setHoverIdx(i)}
+                      onClick={() => setHoverIdx(i)}
+                    />
+                  );
+                })}
+              </svg>
 
-            {/* Zonas interactivas por hora */}
-            {hours.map((_, i) => {
-              const x = getX(i);
-              const sliceW = innerW / Math.max(1, hours.length);
-              return (
-                <rect
-                  key={`hit-${i}`}
-                  x={x - sliceW / 2}
-                  y={padT}
-                  width={sliceW}
-                  height={innerH}
-                  fill="transparent"
-                  onMouseEnter={() => setHoverIdx(i)}
-                  onClick={() => setHoverIdx(i)}
-                />
-              );
-            })}
-          </svg>
-
-          <div className="chart-legend">
-            {chartData.series.map((s) => (
-              <span key={s.label} className="legend-pill">
-                <i style={{ background: s.color }} />
-                {s.label} ({chartData.unitLabel})
-              </span>
-            ))}
-            {mode === 'precip' && (
-              <span className="legend-pill">
-                <i style={{ background: 'rgba(56, 189, 248, 0.5)' }} />
-                Barras: Precipitación horaria (mm)
-              </span>
-            )}
-          </div>
-        </div>
+              <div className="chart-legend">
+                {chartData.series.map((s) => (
+                  <span key={s.label} className="legend-pill">
+                    <i style={{ background: s.color }} />
+                    {s.label} ({chartData.unitLabel})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
-
-      {/* Tira horizontal resumida */}
-      <div className="hourly-strip">
-        {hours.slice(0, 24).map((h, i) => (
-          <button
-            key={h.time}
-            type="button"
-            className={`hourly-chip ${activeIdx === i ? 'active' : ''}`}
-            onClick={() => setHoverIdx(i)}
-          >
-            <span className="mono">{formatLocalTime(h.time)}</span>
-            <WeatherIcon code={h.code} size={20} />
-            <strong className="mono">{formatTemp(h.tempC, units, 0)}</strong>
-            <span className="chip-pop mono">{Math.round(h.popPct)}%</span>
-          </button>
-        ))}
-      </div>
     </section>
   );
 };

@@ -2,13 +2,15 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles/app.css';
-import { isNativeApp } from './utils/nativeBridge';
 
-if (!isNativeApp() && 'serviceWorker' in navigator) {
+if (window.location.protocol === 'https:' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-      // El registro falla en entornos sin certificado confiable; se maneja en UI
-    });
+    navigator.serviceWorker
+      .register('./sw.js', { scope: './' })
+      .then((reg) => reg.update().catch(() => undefined))
+      .catch(() => {
+        // En desarrollo local con certificado autofirmado se ignora silenciosamente
+      });
   });
 }
 

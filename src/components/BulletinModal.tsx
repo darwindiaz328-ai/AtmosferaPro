@@ -90,3 +90,5 @@ export const BulletinModal: React.FC<BulletinModalProps> = ({
     </div>
   );
 };
+
+export default BulletinModal;

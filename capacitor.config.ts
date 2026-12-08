@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'AtmósferaPro',
   webDir: 'dist',
   server: {
+    url: 'https://darwindiaz328-ai.github.io/AtmosferaPro/',
     androidScheme: 'https',
+    allowNavigation: ['darwindiaz328-ai.github.io'],
   },
   plugins: {
     StatusBar: {

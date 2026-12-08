@@ -38,8 +38,17 @@ export interface GeocodingResult {
   timezone?: string;
 }
 
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 10000): Promise<T> {
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  timeoutMs = 10000,
+  externalSignal?: AbortSignal
+): Promise<T> {
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -49,6 +58,9 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 10000): Promise<
     return (await res.json()) as T;
   } finally {
     window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -142,7 +154,10 @@ function getCacheKey(lat: number, lon: number): string {
   return `${CACHE_PREFIX}${lat.toFixed(2)}_${lon.toFixed(2)}`;
 }
 
-export async function fetchFullWeather(location: LocationInfo): Promise<WeatherDataBundle> {
+export async function fetchFullWeather(
+  location: LocationInfo,
+  signal?: AbortSignal
+): Promise<WeatherDataBundle> {
   const { latitude, longitude } = location;
 
   const forecastUrl =
@@ -163,11 +178,15 @@ export async function fetchFullWeather(location: LocationInfo): Promise<WeatherD
   const rainViewerUrl = 'https://api.rainviewer.com/public/weather-maps.json';
 
   const [forecastRes, aqRes, multiRes, rvRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<OpenMeteoForecastResponse>(forecastUrl, 12000),
-    fetchJsonWithTimeout<AirQualityResponse>(airQualityUrl, 9000),
-    fetchJsonWithTimeout<MultiModelResponse>(multiModelUrl, 10000),
-    fetchJsonWithTimeout<RainViewerResponse>(rainViewerUrl, 8000),
+    fetchJsonWithTimeout<OpenMeteoForecastResponse>(forecastUrl, 12000, signal),
+    fetchJsonWithTimeout<AirQualityResponse>(airQualityUrl, 9000, signal),
+    fetchJsonWithTimeout<MultiModelResponse>(multiModelUrl, 10000, signal),
+    fetchJsonWithTimeout<RainViewerResponse>(rainViewerUrl, 8000, signal),
   ]);
+
+  if (signal?.aborted) {
+    throw new DOMException('Petición cancelada por cambio de ubicación', 'AbortError');
+  }
 
   if (forecastRes.status === 'fulfilled') {
     const bundle: WeatherDataBundle = {

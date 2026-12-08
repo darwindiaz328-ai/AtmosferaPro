@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bookmark, Download, FileText, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import type { LocationInfo, UnitSystem, WeatherDataBundle } from './types/weather';
 import {
@@ -13,26 +13,38 @@ import {
   evaluateWeatherAlerts,
   generateExpertDiagnosis,
   generateWeatherBulletin,
+  getWmoInfo,
 } from './utils/meteoPhysics';
-import { initNativeShell, triggerHaptic } from './utils/nativeBridge';
+import { initNativeShell, isNativeApp, triggerHaptic } from './utils/nativeBridge';
 import { TopBar } from './components/TopBar';
 import { AlertBanner } from './components/AlertBanner';
 import { HeroCurrentWeather } from './components/HeroCurrentWeather';
-import { RadarMap } from './components/RadarMap';
 import { HourlyForecastChart } from './components/HourlyForecastChart';
 import { AtmosphericMetricsGrid } from './components/AtmosphericMetricsGrid';
-import { DailyForecast } from './components/DailyForecast';
-import { AirQualityPanel } from './components/AirQualityPanel';
-import { ModelComparisonPanel } from './components/ModelComparisonPanel';
-import { BulletinModal } from './components/BulletinModal';
-import { LocationSearchModal } from './components/LocationSearchModal';
 import { MobileBottomNav, type AppTab } from './components/MobileBottomNav';
+
+const RadarMap = lazy(() => import('./components/RadarMap'));
+const DailyForecast = lazy(() => import('./components/DailyForecast'));
+const ModelComparisonPanel = lazy(() => import('./components/ModelComparisonPanel'));
+const BulletinModal = lazy(() => import('./components/BulletinModal'));
+const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'));
 
 const AUTO_REFRESH_SECONDS = 300;
 
 interface DeferredInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+function getAtmosphereClass(bundle: WeatherDataBundle | null): string {
+  if (!bundle) return 'atmo-clear-day';
+  const { weather_code, is_day } = bundle.forecast.current;
+  const cat = getWmoInfo(weather_code).category;
+  if (cat === 'storm') return 'atmo-storm';
+  if (cat === 'rain' || cat === 'drizzle') return 'atmo-rain';
+  if (cat === 'fog') return 'atmo-fog';
+  if (cat === 'cloudy') return is_day ? 'atmo-cloudy' : 'atmo-clear-night';
+  return is_day ? 'atmo-clear-day' : 'atmo-clear-night';
 }
 
 export function App() {
@@ -49,6 +61,11 @@ export function App() {
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<DeferredInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState<boolean>(false);
+  const [pullDistance, setPullDistance] = useState<number>(0);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const lastFetchedMsRef = useRef<number>(0);
+  const pullStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     initNativeShell();
@@ -82,25 +99,34 @@ export function App() {
   };
 
   const loadWeatherForLocation = useCallback(async (loc: LocationInfo) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await fetchFullWeather(loc);
+      const data = await fetchFullWeather(loc, controller.signal);
+      if (controller.signal.aborted) return;
       setBundle(data);
       setLocation({
         ...loc,
         elevation: data.forecast.elevation,
         timezone: data.forecast.timezone,
       });
+      lastFetchedMsRef.current = Date.now();
       setSecondsToRefresh(AUTO_REFRESH_SECONDS);
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setErrorMsg(
         err instanceof Error
           ? err.message
           : 'Error al consultar la telemetría meteorológica.'
       );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -121,13 +147,15 @@ export function App() {
     })();
     return () => {
       active = false;
+      abortRef.current?.abort();
     };
   }, [loadWeatherForLocation]);
 
-  // Temporizador de auto-refresco cada 5 minutos
+  // Temporizador + ahorro de batería en segundo plano (visibilitychange)
   useEffect(() => {
     if (!location) return;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       setSecondsToRefresh((prev) => {
         if (prev <= 1) {
           loadWeatherForLocation(location);
@@ -136,7 +164,20 @@ export function App() {
         return prev - 1;
       });
     }, 1000);
-    return () => window.clearInterval(id);
+
+    const onVisibility = () => {
+      if (!document.hidden && lastFetchedMsRef.current > 0) {
+        const elapsedSec = (Date.now() - lastFetchedMsRef.current) / 1000;
+        if (elapsedSec >= AUTO_REFRESH_SECONDS) {
+          loadWeatherForLocation(location);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [location, loadWeatherForLocation]);
 
   const handleChangeTab = (tab: AppTab) => {
@@ -151,7 +192,7 @@ export function App() {
       const gpsLoc = await detectUserLocation(true);
       await loadWeatherForLocation(gpsLoc);
     } catch {
-      setNoticeMsg('Permiso GPS no disponible o denegado; usando localización por red/IP.');
+      setNoticeMsg('Permiso GPS no disponible; usando localización por red/IP.');
       try {
         const fallbackLoc = await detectUserLocation(false);
         await loadWeatherForLocation(fallbackLoc);
@@ -192,6 +233,22 @@ export function App() {
     saveLocationsList(updated);
   };
 
+  const handleCycleFavorite = (dir: 1 | -1) => {
+    if (savedLocations.length < 2) return;
+    const currentIdx = location
+      ? savedLocations.findIndex(
+          (s) =>
+            Math.abs(s.latitude - location.latitude) < 0.02 &&
+            Math.abs(s.longitude - location.longitude) < 0.02
+        )
+      : -1;
+    const nextIdx =
+      currentIdx === -1
+        ? 0
+        : (currentIdx + dir + savedLocations.length) % savedLocations.length;
+    loadWeatherForLocation({ ...savedLocations[nextIdx], source: 'saved' });
+  };
+
   const trend = useMemo(() => {
     if (!bundle) return null;
     return computeBarometricTrend(
@@ -230,26 +287,69 @@ export function App() {
     }).format(new Date(bundle.fetchedAt));
   }, [bundle?.fetchedAt]);
 
+  const atmoClass = useMemo(() => getAtmosphereClass(bundle), [bundle]);
+
+  const lazyFallback = (
+    <div className="loading-stage glass-panel loading-compact">
+      <Loader2 size={24} className="spin text-sky" />
+      <span>Cargando módulo…</span>
+    </div>
+  );
+
   return (
-    <div className="app-shell">
-      <div className="bg-atmosphere" aria-hidden="true" />
+    <div
+      className="app-shell"
+      onTouchStart={(e) => {
+        if (activeTab === 'radar') return;
+        if (window.scrollY <= 2 && e.touches.length === 1) {
+          pullStartYRef.current = e.touches[0].clientY;
+        }
+      }}
+      onTouchMove={(e) => {
+        if (pullStartYRef.current == null || activeTab === 'radar') return;
+        const dy = e.touches[0].clientY - pullStartYRef.current;
+        if (dy > 12 && window.scrollY <= 2) {
+          setPullDistance(Math.min(84, dy * 0.55));
+        } else {
+          setPullDistance(0);
+        }
+      }}
+      onTouchEnd={() => {
+        if (pullDistance >= 52 && location && !loading) {
+          triggerHaptic('medium');
+          loadWeatherForLocation(location);
+        }
+        pullStartYRef.current = null;
+        setPullDistance(0);
+      }}
+    >
+      <div className={`bg-atmosphere ${atmoClass}`} aria-hidden="true" />
       <div className="app-container">
+        {pullDistance > 8 && (
+          <div className="pull-indicator glass-panel" style={{ height: `${Math.round(pullDistance)}px` }}>
+            <RefreshCw size={15} className={pullDistance >= 52 ? 'text-sky spin' : 'text-dim'} />
+            <span>{pullDistance >= 52 ? 'Suelta para actualizar' : 'Desliza para actualizar'}</span>
+          </div>
+        )}
+
         <TopBar
           currentLocation={location}
           units={units}
           loading={loading}
           lastUpdatedLabel={lastUpdatedLabel}
           secondsToRefresh={secondsToRefresh}
+          hasMultipleFavorites={savedLocations.length >= 2}
           onOpenLocationModal={() => setSearchModalOpen(true)}
+          onCycleFavorite={handleCycleFavorite}
           onDetectGps={handleDetectGps}
           onChangeUnits={setUnits}
           onManualRefresh={() => location && loadWeatherForLocation(location)}
           onOpenBulletin={() => setBulletinOpen(true)}
         />
 
-        {installPrompt && !appInstalled && (
+        {!isNativeApp() && installPrompt && !appInstalled && (
           <div className="notice-banner glass-panel" style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: '#bae6fd' }}>
-            <span>Instala AtmósferaPro en tu teléfono para abrirla en pantalla completa.</span>
+            <span>Instala AtmósferaPro en pantalla completa.</span>
             <button type="button" className="btn-primary btn-sm" onClick={handleInstallApp}>
               Instalar App
             </button>
@@ -268,8 +368,8 @@ export function App() {
         {loading && !bundle ? (
           <div className="loading-stage glass-panel">
             <Loader2 size={34} className="spin text-sky" />
-            <h2>Sincronizando telemetría atmosférica en tiempo real…</h2>
-            <p>Consultando modelos globales ECMWF, GFS, ICON, calidad del aire CAMS y radar Doppler RainViewer.</p>
+            <h2>Sincronizando telemetría atmosférica…</h2>
+            <p>ECMWF IFS · NOAA GFS · DWD ICON · CAMS · RainViewer</p>
           </div>
         ) : errorMsg && !bundle ? (
           <div className="error-stage glass-panel">
@@ -312,35 +412,37 @@ export function App() {
               )}
 
               {activeTab === 'radar' && (
-                <RadarMap location={location} rainViewer={bundle.rainViewer} expanded />
+                <Suspense fallback={lazyFallback}>
+                  <RadarMap location={location} rainViewer={bundle.rainViewer} expanded />
+                </Suspense>
               )}
 
               {activeTab === 'sensors' && (
-                <>
-                  <AtmosphericMetricsGrid
-                    forecast={bundle.forecast}
-                    trend={trend}
-                    units={units}
-                  />
-                  <AirQualityPanel airQuality={bundle.airQuality} />
-                </>
+                <AtmosphericMetricsGrid
+                  forecast={bundle.forecast}
+                  airQuality={bundle.airQuality}
+                  trend={trend}
+                  units={units}
+                />
               )}
 
               {activeTab === 'daily' && (
-                <DailyForecast forecast={bundle.forecast} units={units} />
+                <Suspense fallback={lazyFallback}>
+                  <DailyForecast forecast={bundle.forecast} units={units} />
+                </Suspense>
               )}
 
               {activeTab === 'models' && (
                 <>
-                  <ModelComparisonPanel consensus={consensus} units={units} />
-                  <section className="panel-card glass-panel">
-                    <div className="panel-header">
+                  <Suspense fallback={lazyFallback}>
+                    <ModelComparisonPanel consensus={consensus} units={units} />
+                  </Suspense>
+
+                  <section className="panel-card panel-compact glass-panel">
+                    <div className="panel-header panel-header-tight">
                       <div className="panel-title-wrap">
-                        <SlidersHorizontal size={18} className="text-sky" />
-                        <div>
-                          <h2>Configuración de Estación y Exportación</h2>
-                          <p className="panel-subtitle">Unidades operacionales, zonas guardadas y reporte sinóptico</p>
-                        </div>
+                        <SlidersHorizontal size={17} className="text-sky" />
+                        <h2>Configuración y Reporte</h2>
                       </div>
                     </div>
 
@@ -376,7 +478,7 @@ export function App() {
                               setUnits('aviation');
                             }}
                           >
-                            Aeronáutico (kt)
+                            Aero (kt)
                           </button>
                         </div>
                       </div>
@@ -391,7 +493,7 @@ export function App() {
                           }}
                         >
                           <Bookmark size={15} />
-                          <span>Gestionar zonas ({savedLocations.length})</span>
+                          <span>Favoritas ({savedLocations.length})</span>
                         </button>
 
                         <button
@@ -403,10 +505,10 @@ export function App() {
                           }}
                         >
                           <FileText size={15} />
-                          <span>Boletín Técnico / Compartir</span>
+                          <span>Boletín / Compartir</span>
                         </button>
 
-                        {installPrompt && !appInstalled && (
+                        {!isNativeApp() && installPrompt && !appInstalled && (
                           <button
                             type="button"
                             className="btn-primary"
@@ -416,17 +518,39 @@ export function App() {
                             <span>Instalar App</span>
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={async () => {
+                            triggerHaptic('medium');
+                            try {
+                              if ('caches' in window) {
+                                const keys = await caches.keys();
+                                await Promise.all(keys.map((k) => caches.delete(k)));
+                              }
+                              if ('serviceWorker' in navigator) {
+                                const regs = await navigator.serviceWorker.getRegistrations();
+                                await Promise.all(regs.map((r) => r.update()));
+                              }
+                            } catch {
+                              // Continuar con recarga forzada
+                            }
+                            window.location.reload();
+                          }}
+                        >
+                          <RefreshCw size={15} />
+                          <span>Comprobar actualización</span>
+                        </button>
                       </div>
+                    </div>
+
+                    <div className="models-footnote">
+                      AtmósferaPro v1.1 · Auto-actualización OTA activa · Open-Meteo (ECMWF, GFS, ICON), CAMS y RainViewer.
                     </div>
                   </section>
                 </>
               )}
-
-              <footer className="app-footer">
-                <span>
-                  AtmósferaPro · Open-Meteo (ECMWF IFS, NOAA GFS, DWD ICON), CAMS Air Quality y RainViewer Doppler.
-                </span>
-              </footer>
             </main>
           )
         )}
@@ -438,26 +562,34 @@ export function App() {
         alertCount={alerts.length}
       />
 
-      <LocationSearchModal
-        open={searchModalOpen}
-        currentLocation={location}
-        savedLocations={savedLocations}
-        onClose={() => setSearchModalOpen(false)}
-        onSelectLocation={(loc) => {
-          setNoticeMsg(null);
-          loadWeatherForLocation(loc);
-        }}
-        onDetectGps={handleDetectGps}
-        onToggleSaveLocation={handleToggleSaveLocation}
-        onRemoveSavedLocation={handleRemoveSavedLocation}
-      />
+      {searchModalOpen && (
+        <Suspense fallback={null}>
+          <LocationSearchModal
+            open={searchModalOpen}
+            currentLocation={location}
+            savedLocations={savedLocations}
+            onClose={() => setSearchModalOpen(false)}
+            onSelectLocation={(loc) => {
+              setNoticeMsg(null);
+              loadWeatherForLocation(loc);
+            }}
+            onDetectGps={handleDetectGps}
+            onToggleSaveLocation={handleToggleSaveLocation}
+            onRemoveSavedLocation={handleRemoveSavedLocation}
+          />
+        </Suspense>
+      )}
 
-      <BulletinModal
-        open={bulletinOpen}
-        bulletinText={bulletinText}
-        locationName={location?.name ?? 'zona'}
-        onClose={() => setBulletinOpen(false)}
-      />
+      {bulletinOpen && (
+        <Suspense fallback={null}>
+          <BulletinModal
+            open={bulletinOpen}
+            bulletinText={bulletinText}
+            locationName={location?.name ?? 'zona'}
+            onClose={() => setBulletinOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

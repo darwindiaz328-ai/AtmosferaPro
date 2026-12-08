@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ChevronDown,
   FileText,
@@ -16,7 +16,9 @@ interface TopBarProps {
   loading: boolean;
   lastUpdatedLabel: string;
   secondsToRefresh: number;
+  hasMultipleFavorites?: boolean;
   onOpenLocationModal: () => void;
+  onCycleFavorite?: (dir: 1 | -1) => void;
   onDetectGps: () => void;
   onChangeUnits: (units: UnitSystem) => void;
   onManualRefresh: () => void;
@@ -29,12 +31,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   loading,
   lastUpdatedLabel,
   secondsToRefresh,
+  hasMultipleFavorites = false,
   onOpenLocationModal,
+  onCycleFavorite,
   onDetectGps,
   onChangeUnits,
   onManualRefresh,
   onOpenBulletin,
 }) => {
+  const touchStartX = useRef<number | null>(null);
+
   const formatCountdown = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -46,7 +52,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="topbar-left">
         <div className="brand">
           <div className="brand-badge">
-            <Waves size={19} />
+            <Waves size={18} />
           </div>
           <div className="brand-text">
             <div className="brand-title">AtmósferaPro</div>
@@ -61,11 +67,28 @@ export const TopBar: React.FC<TopBarProps> = ({
             triggerHaptic('light');
             onOpenLocationModal();
           }}
-          title="Cambiar ciudad o gestionar zonas favoritas"
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (!hasMultipleFavorites || !onCycleFavorite || touchStartX.current == null) return;
+            const dx = e.changedTouches[0].clientX - touchStartX.current;
+            touchStartX.current = null;
+            if (Math.abs(dx) > 42) {
+              e.preventDefault();
+              triggerHaptic('light');
+              onCycleFavorite(dx < 0 ? 1 : -1);
+            }
+          }}
+          title={
+            hasMultipleFavorites
+              ? 'Toca para buscar o desliza para cambiar entre favoritas'
+              : 'Cambiar ciudad o gestionar zonas favoritas'
+          }
         >
-          <MapPin size={15} className="text-sky" />
+          <MapPin size={14} className="text-sky" />
           <span className="location-pill-name">
-            {currentLocation ? currentLocation.name : 'Detectando zona…'}
+            {currentLocation ? currentLocation.name : 'Detectando…'}
           </span>
           <ChevronDown size={14} className="text-dim" />
         </button>
@@ -77,7 +100,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             className={units === 'metric' ? 'active' : ''}
             onClick={() => onChangeUnits('metric')}
-            title="Sistema Métrico (°C, km/h, hPa)"
           >
             Métrico
           </button>
@@ -85,7 +107,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             className={units === 'imperial' ? 'active' : ''}
             onClick={() => onChangeUnits('imperial')}
-            title="Sistema Imperial (°F, mph, inHg)"
           >
             Imperial
           </button>
@@ -93,7 +114,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             className={units === 'aviation' ? 'active' : ''}
             onClick={() => onChangeUnits('aviation')}
-            title="Aeronáutico (°C, kt, hPa)"
           >
             Aero
           </button>
@@ -109,7 +129,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="Detectar mi ubicación actual por GPS"
           aria-label="Usar GPS"
         >
-          <LocateFixed size={16} className="text-sky" />
+          <LocateFixed size={15} className="text-sky" />
           <span className="hide-on-xs">GPS</span>
         </button>
 

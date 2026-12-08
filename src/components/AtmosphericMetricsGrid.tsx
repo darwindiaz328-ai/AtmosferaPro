@@ -1,20 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Activity,
   Cloud,
   Droplets,
   Gauge,
   Sun,
   Sunrise,
   Wind,
+  X,
   Zap,
 } from 'lucide-react';
 import type {
+  AirQualityResponse,
   BarometricTrend,
   OpenMeteoForecastResponse,
   UnitSystem,
 } from '../types/weather';
 import {
   computeMoonPhase,
+  evaluateAqi,
   evaluateCape,
   evaluateDewPointComfort,
   evaluateUvIndex,
@@ -27,18 +31,25 @@ import {
   getBeaufortScale,
   getCardinalDirection,
 } from '../utils/meteoPhysics';
+import { triggerHaptic } from '../utils/nativeBridge';
 
 interface AtmosphericMetricsGridProps {
   forecast: OpenMeteoForecastResponse;
+  airQuality: AirQualityResponse | null;
   trend: BarometricTrend;
   units: UnitSystem;
 }
 
+type SensorKey = 'wind' | 'barometer' | 'humidity' | 'aqi' | 'clouds' | 'cape' | 'uv' | 'astro';
+
 export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
   forecast,
+  airQuality,
   trend,
   units,
 }) => {
+  const [selectedSensor, setSelectedSensor] = useState<SensorKey | null>(null);
+
   const { current, hourly, daily } = forecast;
   const idx = findCurrentHourIndex(hourly.time, current.time);
 
@@ -62,6 +73,11 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
   const beaufort = getBeaufortScale(current.wind_speed_10m);
   const windCardinal = getCardinalDirection(current.wind_direction_10m);
 
+  const aq = airQuality?.current ?? null;
+  const usAqi = aq?.us_aqi ?? null;
+  const euAqi = aq?.european_aqi ?? null;
+  const aqiInfo = evaluateAqi(usAqi);
+
   // Ciclo solar y lunar
   const sunriseIso = daily.sunrise[0];
   const sunsetIso = daily.sunset[0];
@@ -77,225 +93,397 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
   const sunAngle = Math.PI * (1 - sunProgress);
   const sunX = 100 + 74 * Math.cos(sunAngle);
   const sunY = 92 - 66 * Math.sin(sunAngle);
-
   const moon = computeMoonPhase(new Date(current.time));
 
+  const openDetail = (key: SensorKey) => {
+    triggerHaptic('light');
+    setSelectedSensor(key);
+  };
+
   return (
-    <section className="metrics-grid">
-      {/* 1. Viento y Rosa de los Vientos */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Wind size={17} className="text-cyan" />
-          <h3>Viento y Rosa de los Vientos</h3>
+    <>
+      <div className="bento-header-row">
+        <div>
+          <h2 className="bento-section-title">Sensores Atmosféricos y Calidad del Aire</h2>
+          <p className="panel-subtitle">Toca cualquier instrumento para abrir su lectura técnica completa</p>
         </div>
-        <div className="wind-card-body">
-          <svg viewBox="0 0 120 120" className="compass-svg" aria-label="Rosa de los vientos">
-            <circle cx="60" cy="60" r="50" fill="rgba(15,23,42,0.55)" stroke="rgba(148,163,184,0.28)" strokeWidth="1.5" />
-            <circle cx="60" cy="60" r="34" fill="none" stroke="rgba(148,163,184,0.12)" strokeDasharray="2 3" />
-            <text x="60" y="19" textAnchor="middle" className="compass-lbl">N</text>
-            <text x="103" y="64" textAnchor="middle" className="compass-lbl">E</text>
-            <text x="60" y="109" textAnchor="middle" className="compass-lbl">S</text>
-            <text x="17" y="64" textAnchor="middle" className="compass-lbl">O</text>
-            <g transform={`rotate(${current.wind_direction_10m} 60 60)`}>
-              <polygon points="60,16 65,58 60,52 55,58" fill="#38bdf8" />
-              <polygon points="60,104 64,62 60,68 56,62" fill="rgba(148,163,184,0.45)" />
-            </g>
-            <circle cx="60" cy="60" r="4" fill="#e2e8f0" />
-          </svg>
+      </div>
 
-          <div className="metric-kv-list">
-            <div>
-              <span>Sostenido</span>
-              <strong className="mono">{formatSpeed(current.wind_speed_10m, units)}</strong>
-            </div>
-            <div>
-              <span>Rachas</span>
-              <strong className="mono text-amber">{formatSpeed(current.wind_gusts_10m, units)}</strong>
-            </div>
-            <div>
-              <span>Rumbo</span>
-              <strong className="mono">{windCardinal} ({Math.round(current.wind_direction_10m)}°)</strong>
-            </div>
-            <div>
-              <span>Beaufort {beaufort.force}</span>
-              <strong>{beaufort.name}</strong>
-            </div>
+      <section className="bento-grid">
+        {/* 1. Viento */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('wind')}>
+          <div className="bento-top">
+            <Wind size={15} className="text-cyan" />
+            <span>Viento</span>
           </div>
-        </div>
-        <p className="metric-foot">{beaufort.effect}</p>
-      </article>
+          <div className="bento-value mono">{formatSpeed(current.wind_speed_10m, units)}</div>
+          <div className="bento-sub mono">
+            {windCardinal} {Math.round(current.wind_direction_10m)}° · Racha {formatSpeed(current.wind_gusts_10m, units)}
+          </div>
+          <span className="bento-tag">Beaufort {beaufort.force}</span>
+        </button>
 
-      {/* 2. Barómetro y Tendencia 3h */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Gauge size={17} className="text-amber" />
-          <h3>Barómetro y Tendencia (3h)</h3>
-        </div>
-        <div className="metric-big mono">{formatPressure(current.pressure_msl, units)}</div>
-        <div className="baro-meta mono">
-          <span>Superficie: {formatPressure(current.surface_pressure, units)}</span>
-          <span className={trend.delta3h < -0.7 ? 'text-amber' : trend.delta3h > 0.7 ? 'text-emerald' : 'text-sky'}>
-            Δ3h: {trend.delta3h >= 0 ? '+' : ''}
-            {trend.delta3h.toFixed(1)} hPa ({trend.label})
+        {/* 2. Barómetro */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('barometer')}>
+          <div className="bento-top">
+            <Gauge size={15} className="text-amber" />
+            <span>Barómetro</span>
+          </div>
+          <div className="bento-value mono">{formatPressure(current.pressure_msl, units)}</div>
+          <div className="bento-sub mono">
+            Δ3h: {trend.delta3h >= 0 ? '+' : ''}{trend.delta3h.toFixed(1)} hPa
+          </div>
+          <span className="bento-tag">{trend.label}</span>
+        </button>
+
+        {/* 3. Humedad y Rocío */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('humidity')}>
+          <div className="bento-top">
+            <Droplets size={15} className="text-sky" />
+            <span>Humedad / Rocío</span>
+          </div>
+          <div className="bento-value mono">{Math.round(current.relative_humidity_2m)}%</div>
+          <div className="bento-sub mono">Rocío: {formatTemp(dewPoint, units, 1)}</div>
+          <span className="bento-tag" style={{ color: dewComfort.color, borderColor: dewComfort.color }}>
+            {dewComfort.level}
           </span>
-        </div>
-        <div className="baro-scale">
-          <div
-            className="baro-marker"
-            style={{
-              left: `${Math.max(4, Math.min(96, ((current.pressure_msl - 980) / 60) * 100))}%`,
-            }}
-          />
-        </div>
-        <div className="baro-labels mono">
-          <span>980 Baja</span>
-          <span>1013 Normal</span>
-          <span>1040 Alta</span>
-        </div>
-        <p className="metric-foot">{trend.interpretation}</p>
-      </article>
+        </button>
 
-      {/* 3. Humedad y Punto de Rocío */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Droplets size={17} className="text-sky" />
-          <h3>Humedad y Punto de Rocío</h3>
-        </div>
-        <div className="metric-split-values">
-          <div>
-            <span className="small-lbl">Humedad Relativa</span>
-            <div className="metric-big mono">{Math.round(current.relative_humidity_2m)}%</div>
+        {/* 4. Calidad del Aire */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('aqi')}>
+          <div className="bento-top">
+            <Activity size={15} className="text-emerald" />
+            <span>Calidad Aire</span>
           </div>
-          <div>
-            <span className="small-lbl">Punto de Rocío</span>
-            <div className="metric-big mono">{formatTemp(dewPoint, units, 1)}</div>
+          <div className="bento-value mono" style={{ color: aqiInfo.color }}>
+            {usAqi != null ? `AQI ${Math.round(usAqi)}` : 'N/D'}
           </div>
-        </div>
-        <div className="comfort-badge" style={{ borderColor: dewComfort.color, color: dewComfort.color }}>
-          Confort Higrotérmico: <strong>{dewComfort.level}</strong>
-        </div>
-        <p className="metric-foot">{dewComfort.description}</p>
-      </article>
-
-      {/* 4. Capas de Nubosidad y Visibilidad */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Cloud size={17} className="text-slate" />
-          <h3>Capas de Nubosidad y Visibilidad</h3>
-        </div>
-        <div className="cloud-bars">
-          {[
-            { label: 'Baja (< 2 km)', val: cloudLow },
-            { label: 'Media (2–6 km)', val: cloudMid },
-            { label: 'Alta (> 6 km)', val: cloudHigh },
-          ].map((c) => (
-            <div key={c.label} className="cloud-row">
-              <div className="cloud-row-lbl">
-                <span>{c.label}</span>
-                <span className="mono">{Math.round(c.val)}%</span>
-              </div>
-              <div className="progress-track">
-                <div className="progress-fill bg-sky" style={{ width: `${Math.min(100, c.val)}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="metric-kv-inline mono">
-          <span>Visibilidad: <strong>{formatVisibility(visibility, units)}</strong></span>
-          <span>Radiación: <strong>{Math.round(radiation)} W/m²</strong></span>
-        </div>
-      </article>
-
-      {/* 5. Estabilidad Convectiva (CAPE) y Nivel de Congelación */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Zap size={17} className="text-amber" />
-          <h3>Convección (CAPE) e Isoterma 0°C</h3>
-        </div>
-        <div className="metric-big mono">{Math.round(cape)} J/kg</div>
-        <div className="comfort-badge" style={{ borderColor: capeInfo.color, color: capeInfo.color }}>
-          Estabilidad: <strong>{capeInfo.level}</strong>
-        </div>
-        <div className="metric-kv-inline mono">
-          <span>
-            Nivel 0 °C:{' '}
-            <strong>
-              {freezingM != null
-                ? `${Math.round(freezingM)} m (${Math.round(freezingM * 3.28084)} ft)`
-                : 'N/D'}
-            </strong>
+          <div className="bento-sub mono">
+            PM2.5: {aq?.pm2_5 != null ? `${aq.pm2_5.toFixed(1)} µg/m³` : '—'}
+          </div>
+          <span className="bento-tag" style={{ color: aqiInfo.color, borderColor: aqiInfo.color }}>
+            {aqiInfo.level}
           </span>
-        </div>
-        <p className="metric-foot">{capeInfo.description}</p>
-      </article>
+        </button>
 
-      {/* 6. Índice UV y Radiación */}
-      <article className="metric-card glass-panel">
-        <div className="metric-head">
-          <Sun size={17} className="text-amber" />
-          <h3>Índice UV y Radiación Solar</h3>
-        </div>
-        <div className="metric-split-values">
-          <div>
-            <span className="small-lbl">UV Actual</span>
-            <div className="metric-big mono" style={{ color: uvInfo.color }}>
-              {uvNow.toFixed(1)}
-            </div>
+        {/* 5. Nubosidad y Visibilidad */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('clouds')}>
+          <div className="bento-top">
+            <Cloud size={15} className="text-slate" />
+            <span>Nubes / Visib.</span>
           </div>
-          <div>
-            <span className="small-lbl">Máximo Hoy</span>
-            <div className="metric-big mono">{uvMaxToday.toFixed(1)}</div>
-          </div>
-        </div>
-        <div className="uv-spectrum">
-          <div
-            className="uv-pin"
-            style={{ left: `${Math.max(3, Math.min(97, (uvNow / 12) * 100))}%` }}
-          />
-        </div>
-        <p className="metric-foot">
-          <strong>Nivel {uvInfo.level}:</strong> {uvInfo.advice}
-        </p>
-      </article>
+          <div className="bento-value mono">{Math.round(current.cloud_cover)}%</div>
+          <div className="bento-sub mono">Visib: {formatVisibility(visibility, units)}</div>
+          <span className="bento-tag mono">{Math.round(radiation)} W/m²</span>
+        </button>
 
-      {/* 7. Ciclo Solar y Fase Lunar */}
-      <article className="metric-card glass-panel metric-card-wide">
-        <div className="metric-head">
-          <Sunrise size={17} className="text-amber" />
-          <h3>Ciclo Solar y Efemérides Lunares</h3>
-        </div>
-        <div className="astro-grid">
-          <div className="solar-arc-box">
-            <svg viewBox="0 0 200 105" className="solar-svg">
-              <line x1="16" y1="92" x2="184" y2="92" stroke="rgba(148,163,184,0.3)" strokeWidth="1.5" />
-              <path
-                d="M 26 92 A 74 66 0 0 1 174 92"
-                fill="none"
-                stroke="rgba(250, 204, 21, 0.35)"
-                strokeWidth="2.5"
-                strokeDasharray="4 4"
-              />
-              <circle cx={sunX} cy={sunY} r="7" fill="#facc15" />
-              <circle cx={sunX} cy={sunY} r="13" fill="rgba(250, 204, 21, 0.2)" />
-            </svg>
-            <div className="solar-times mono">
-              <span>Amanecer: <strong>{formatLocalTime(sunriseIso)}</strong></span>
-              <span>Duración luz: <strong>{daylightHours}h {daylightMins}m</strong></span>
-              <span>Atardecer: <strong>{formatLocalTime(sunsetIso)}</strong></span>
-            </div>
+        {/* 6. Convección CAPE */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('cape')}>
+          <div className="bento-top">
+            <Zap size={15} className="text-amber" />
+            <span>CAPE / 0°C</span>
           </div>
+          <div className="bento-value mono">{Math.round(cape)} J/kg</div>
+          <div className="bento-sub mono">
+            0°C: {freezingM != null ? `${Math.round(freezingM)} m` : 'N/D'}
+          </div>
+          <span className="bento-tag" style={{ color: capeInfo.color, borderColor: capeInfo.color }}>
+            {capeInfo.level}
+          </span>
+        </button>
 
-          <div className="lunar-box">
-            <div className="lunar-emoji" aria-hidden="true">{moon.emoji}</div>
-            <div>
-              <div className="lunar-phase">{moon.phaseName}</div>
-              <div className="lunar-meta mono">
-                Iluminación: {moon.illuminationPct}% · Edad: {moon.ageDays} días
+        {/* 7. Índice UV */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('uv')}>
+          <div className="bento-top">
+            <Sun size={15} className="text-amber" />
+            <span>Índice UV</span>
+          </div>
+          <div className="bento-value mono" style={{ color: uvInfo.color }}>
+            {uvNow.toFixed(1)}
+          </div>
+          <div className="bento-sub mono">Máx hoy: {uvMaxToday.toFixed(1)}</div>
+          <span className="bento-tag" style={{ color: uvInfo.color, borderColor: uvInfo.color }}>
+            {uvInfo.level}
+          </span>
+        </button>
+
+        {/* 8. Sol y Luna */}
+        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('astro')}>
+          <div className="bento-top">
+            <Sunrise size={15} className="text-amber" />
+            <span>Sol y Luna</span>
+          </div>
+          <div className="bento-value mono">{moon.emoji} {moon.illuminationPct}%</div>
+          <div className="bento-sub mono">
+            {formatLocalTime(sunriseIso)} → {formatLocalTime(sunsetIso)}
+          </div>
+          <span className="bento-tag">{moon.phaseName}</span>
+        </button>
+      </section>
+
+      {/* Bottom Sheet de detalle técnico al tocar cualquier instrumento */}
+      {selectedSensor && (
+        <div
+          className="modal-backdrop sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSelectedSensor(null)}
+        >
+          <div className="sheet-card glass-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" aria-hidden="true" />
+            <div className="modal-head">
+              <div className="panel-title-wrap">
+                <h3>
+                  {selectedSensor === 'wind' && 'Viento y Rosa de los Vientos'}
+                  {selectedSensor === 'barometer' && 'Barómetro y Tendencia Sinóptica (3h)'}
+                  {selectedSensor === 'humidity' && 'Humedad y Punto de Rocío'}
+                  {selectedSensor === 'aqi' && 'Calidad del Aire y Aerosoles (CAMS)'}
+                  {selectedSensor === 'clouds' && 'Capas de Nubosidad y Visibilidad'}
+                  {selectedSensor === 'cape' && 'Estabilidad Convectiva (CAPE) e Isoterma 0°C'}
+                  {selectedSensor === 'uv' && 'Índice UV y Radiación Solar'}
+                  {selectedSensor === 'astro' && 'Ciclo Solar y Efemérides Lunares'}
+                </h3>
               </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setSelectedSensor(null)}
+                aria-label="Cerrar detalle"
+              >
+                <X size={18} />
+              </button>
             </div>
+
+            {selectedSensor === 'wind' && (
+              <div className="sensor-detail-body">
+                <div className="wind-card-body">
+                  <svg viewBox="0 0 120 120" className="compass-svg">
+                    <circle cx="60" cy="60" r="50" fill="rgba(15,23,42,0.55)" stroke="rgba(148,163,184,0.28)" strokeWidth="1.5" />
+                    <circle cx="60" cy="60" r="34" fill="none" stroke="rgba(148,163,184,0.12)" strokeDasharray="2 3" />
+                    <text x="60" y="19" textAnchor="middle" className="compass-lbl">N</text>
+                    <text x="103" y="64" textAnchor="middle" className="compass-lbl">E</text>
+                    <text x="60" y="109" textAnchor="middle" className="compass-lbl">S</text>
+                    <text x="17" y="64" textAnchor="middle" className="compass-lbl">O</text>
+                    <g transform={`rotate(${current.wind_direction_10m} 60 60)`}>
+                      <polygon points="60,16 65,58 60,52 55,58" fill="#38bdf8" />
+                      <polygon points="60,104 64,62 60,68 56,62" fill="rgba(148,163,184,0.45)" />
+                    </g>
+                    <circle cx="60" cy="60" r="4" fill="#e2e8f0" />
+                  </svg>
+                  <div className="metric-kv-list">
+                    <div>
+                      <span>Sostenido</span>
+                      <strong className="mono">{formatSpeed(current.wind_speed_10m, units)}</strong>
+                    </div>
+                    <div>
+                      <span>Rachas</span>
+                      <strong className="mono text-amber">{formatSpeed(current.wind_gusts_10m, units)}</strong>
+                    </div>
+                    <div>
+                      <span>Rumbo</span>
+                      <strong className="mono">{windCardinal} ({Math.round(current.wind_direction_10m)}°)</strong>
+                    </div>
+                    <div>
+                      <span>Beaufort {beaufort.force}</span>
+                      <strong>{beaufort.name}</strong>
+                    </div>
+                  </div>
+                </div>
+                <p className="metric-foot">{beaufort.effect}</p>
+              </div>
+            )}
+
+            {selectedSensor === 'barometer' && (
+              <div className="sensor-detail-body">
+                <div className="metric-big mono">{formatPressure(current.pressure_msl, units)}</div>
+                <div className="baro-meta mono">
+                  <span>Presión superficie: {formatPressure(current.surface_pressure, units)}</span>
+                  <span>
+                    Δ3h: {trend.delta3h >= 0 ? '+' : ''}{trend.delta3h.toFixed(1)} hPa ({trend.label})
+                  </span>
+                </div>
+                <div className="baro-scale">
+                  <div
+                    className="baro-marker"
+                    style={{ left: `${Math.max(4, Math.min(96, ((current.pressure_msl - 980) / 60) * 100))}%` }}
+                  />
+                </div>
+                <div className="baro-labels mono">
+                  <span>980 Baja</span>
+                  <span>1013 Normal</span>
+                  <span>1040 Alta</span>
+                </div>
+                <p className="metric-foot">{trend.interpretation}</p>
+              </div>
+            )}
+
+            {selectedSensor === 'humidity' && (
+              <div className="sensor-detail-body">
+                <div className="metric-split-values">
+                  <div>
+                    <span className="small-lbl">Humedad Relativa</span>
+                    <div className="metric-big mono">{Math.round(current.relative_humidity_2m)}%</div>
+                  </div>
+                  <div>
+                    <span className="small-lbl">Punto de Rocío</span>
+                    <div className="metric-big mono">{formatTemp(dewPoint, units, 1)}</div>
+                  </div>
+                </div>
+                <div className="comfort-badge" style={{ borderColor: dewComfort.color, color: dewComfort.color }}>
+                  Confort Higrotérmico: <strong>{dewComfort.level}</strong>
+                </div>
+                <p className="metric-foot">{dewComfort.description}</p>
+              </div>
+            )}
+
+            {selectedSensor === 'aqi' && (
+              <div className="sensor-detail-body">
+                {!aq ? (
+                  <div className="empty-box">Datos CAMS no disponibles para esta coordenada.</div>
+                ) : (
+                  <>
+                    <div className="aqi-hero">
+                      <div className="aqi-score-box" style={{ borderColor: aqiInfo.color }}>
+                        <span className="aqi-lbl">US AQI</span>
+                        <strong className="mono" style={{ color: aqiInfo.color }}>
+                          {usAqi != null ? Math.round(usAqi) : '—'}
+                        </strong>
+                        <span className="aqi-cat" style={{ color: aqiInfo.color }}>{aqiInfo.level}</span>
+                      </div>
+                      <div className="aqi-details">
+                        <div className="aqi-eu mono">
+                          Índice Europeo (EAQI): <strong>{euAqi != null ? Math.round(euAqi) : '—'}</strong>
+                        </div>
+                        <p>{aqiInfo.advice}</p>
+                      </div>
+                    </div>
+                    <div className="pollutants-grid">
+                      {[
+                        { name: 'PM2.5', desc: 'Partículas finas', val: aq.pm2_5, unit: 'µg/m³' },
+                        { name: 'PM10', desc: 'Partículas gruesas', val: aq.pm10, unit: 'µg/m³' },
+                        { name: 'O₃', desc: 'Ozono troposférico', val: aq.ozone, unit: 'µg/m³' },
+                        { name: 'NO₂', desc: 'Dióxido nitrógeno', val: aq.nitrogen_dioxide, unit: 'µg/m³' },
+                        { name: 'SO₂', desc: 'Dióxido azufre', val: aq.sulphur_dioxide, unit: 'µg/m³' },
+                        { name: 'CO', desc: 'Monóxido carbono', val: aq.carbon_monoxide, unit: 'µg/m³' },
+                        { name: 'Polvo', desc: 'Aerosoles / Polvo', val: aq.dust, unit: 'µg/m³' },
+                      ].map((p) => (
+                        <div key={p.name} className="pollutant-cell">
+                          <div className="pollutant-top">
+                            <strong>{p.name}</strong>
+                            <span className="mono">{p.val != null ? `${p.val.toFixed(1)} ${p.unit}` : '—'}</span>
+                          </div>
+                          <span className="pollutant-desc">{p.desc}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {selectedSensor === 'clouds' && (
+              <div className="sensor-detail-body">
+                <div className="cloud-bars">
+                  {[
+                    { label: 'Baja (< 2 km)', val: cloudLow },
+                    { label: 'Media (2–6 km)', val: cloudMid },
+                    { label: 'Alta (> 6 km)', val: cloudHigh },
+                  ].map((c) => (
+                    <div key={c.label} className="cloud-row">
+                      <div className="cloud-row-lbl">
+                        <span>{c.label}</span>
+                        <span className="mono">{Math.round(c.val)}%</span>
+                      </div>
+                      <div className="progress-track">
+                        <div className="progress-fill bg-sky" style={{ width: `${Math.min(100, c.val)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="metric-kv-inline mono">
+                  <span>Visibilidad: <strong>{formatVisibility(visibility, units)}</strong></span>
+                  <span>Radiación: <strong>{Math.round(radiation)} W/m²</strong></span>
+                </div>
+              </div>
+            )}
+
+            {selectedSensor === 'cape' && (
+              <div className="sensor-detail-body">
+                <div className="metric-big mono">{Math.round(cape)} J/kg</div>
+                <div className="comfort-badge" style={{ borderColor: capeInfo.color, color: capeInfo.color }}>
+                  Estabilidad: <strong>{capeInfo.level}</strong>
+                </div>
+                <div className="metric-kv-inline mono">
+                  <span>
+                    Isoterma 0 °C:{' '}
+                    <strong>
+                      {freezingM != null
+                        ? `${Math.round(freezingM)} m (${Math.round(freezingM * 3.28084)} ft)`
+                        : 'N/D'}
+                    </strong>
+                  </span>
+                </div>
+                <p className="metric-foot">{capeInfo.description}</p>
+              </div>
+            )}
+
+            {selectedSensor === 'uv' && (
+              <div className="sensor-detail-body">
+                <div className="metric-split-values">
+                  <div>
+                    <span className="small-lbl">UV Actual</span>
+                    <div className="metric-big mono" style={{ color: uvInfo.color }}>{uvNow.toFixed(1)}</div>
+                  </div>
+                  <div>
+                    <span className="small-lbl">Máximo Hoy</span>
+                    <div className="metric-big mono">{uvMaxToday.toFixed(1)}</div>
+                  </div>
+                </div>
+                <div className="uv-spectrum">
+                  <div className="uv-pin" style={{ left: `${Math.max(3, Math.min(97, (uvNow / 12) * 100))}%` }} />
+                </div>
+                <p className="metric-foot">
+                  <strong>Nivel {uvInfo.level}:</strong> {uvInfo.advice}
+                </p>
+              </div>
+            )}
+
+            {selectedSensor === 'astro' && (
+              <div className="sensor-detail-body">
+                <div className="solar-arc-box">
+                  <svg viewBox="0 0 200 105" className="solar-svg">
+                    <line x1="16" y1="92" x2="184" y2="92" stroke="rgba(148,163,184,0.3)" strokeWidth="1.5" />
+                    <path
+                      d="M 26 92 A 74 66 0 0 1 174 92"
+                      fill="none"
+                      stroke="rgba(250, 204, 21, 0.35)"
+                      strokeWidth="2.5"
+                      strokeDasharray="4 4"
+                    />
+                    <circle cx={sunX} cy={sunY} r="7" fill="#facc15" />
+                    <circle cx={sunX} cy={sunY} r="13" fill="rgba(250, 204, 21, 0.2)" />
+                  </svg>
+                  <div className="solar-times mono">
+                    <span>Amanecer: <strong>{formatLocalTime(sunriseIso)}</strong></span>
+                    <span>Luz: <strong>{daylightHours}h {daylightMins}m</strong></span>
+                    <span>Atardecer: <strong>{formatLocalTime(sunsetIso)}</strong></span>
+                  </div>
+                </div>
+
+                <div className="lunar-box">
+                  <div className="lunar-emoji" aria-hidden="true">{moon.emoji}</div>
+                  <div>
+                    <div className="lunar-phase">{moon.phaseName}</div>
+                    <div className="lunar-meta mono">
+                      Iluminación: {moon.illuminationPct}% · Edad: {moon.ageDays} días
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      </article>
-    </section>
+      )}
+    </>
   );
 };

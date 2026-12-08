@@ -2008,3 +2008,489 @@ button {
     max-width: 168px;
   }
 }
+
+/* =========================================================
+   v1.1 REDISEÑO CASI CERO SCROLL + BENTO 2x2 + RADAR FLOTANTE
+   ========================================================= */
+
+/* Atmósferas dinámicas según estado WMO y día/noche */
+.bg-atmosphere {
+  transition: background 0.6s ease;
+}
+.atmo-clear-day {
+  background:
+    radial-gradient(circle at 15% 10%, rgba(14, 165, 233, 0.24), transparent 44%),
+    radial-gradient(circle at 86% 12%, rgba(250, 204, 21, 0.11), transparent 36%),
+    linear-gradient(180deg, #060d1a 0%, #0a1931 55%, #060d1a 100%);
+}
+.atmo-clear-night {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.14), transparent 42%),
+    radial-gradient(circle at 85% 16%, rgba(99, 102, 241, 0.16), transparent 40%),
+    linear-gradient(180deg, #040812 0%, #081124 55%, #040812 100%);
+}
+.atmo-cloudy {
+  background:
+    radial-gradient(circle at 20% 12%, rgba(100, 116, 139, 0.22), transparent 45%),
+    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.12), transparent 40%),
+    linear-gradient(180deg, #070e1b 0%, #0e1a2b 55%, #060d1a 100%);
+}
+.atmo-rain {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(14, 116, 144, 0.28), transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(59, 130, 246, 0.18), transparent 42%),
+    linear-gradient(180deg, #050c17 0%, #0a1d2e 55%, #050b14 100%);
+}
+.atmo-storm {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(139, 92, 246, 0.22), transparent 45%),
+    radial-gradient(circle at 82% 14%, rgba(245, 158, 11, 0.14), transparent 38%),
+    linear-gradient(180deg, #060813 0%, #14122b 55%, #060b16 100%);
+}
+.atmo-fog {
+  background:
+    radial-gradient(circle at 50% 15%, rgba(148, 163, 184, 0.2), transparent 50%),
+    linear-gradient(180deg, #09101b 0%, #121c29 55%, #080e18 100%);
+}
+
+.pull-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.loading-compact {
+  padding: 28px 16px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.alert-compact {
+  padding: 10px 13px;
+}
+
+/* HERO COMPACTO */
+.hero-compact {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.hero-compact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hero-title-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hero-title-inline h1 {
+  font-size: 1.32rem;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #4ade80;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  flex-shrink: 0;
+}
+
+.confidence-pill-sm {
+  padding: 4px 9px;
+  font-size: 0.75rem;
+}
+
+.hero-compact-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hero-icon-sm {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+
+.hero-temp-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-temp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-temp-sm {
+  font-size: 2.35rem;
+}
+
+.hero-minmax {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  line-height: 1.3;
+}
+
+.hero-wmo-compact {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+
+.hero-wmo-compact strong {
+  color: var(--text-main);
+}
+
+.hero-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kpi-mini-card {
+  background: rgba(6, 13, 26, 0.56);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.kpi-mini-lbl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.71rem;
+  color: var(--text-dim);
+}
+
+.kpi-mini-val {
+  font-size: 1.02rem;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.kpi-mini-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.expert-diagnosis-compact {
+  padding: 9px 12px;
+}
+
+.diagnosis-toggle-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.diagnosis-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.diagnosis-preview-text {
+  font-size: 0.79rem;
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagnosis-action-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--sky);
+  flex-shrink: 0;
+}
+
+.diagnosis-expanded-body {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(56, 189, 248, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* PANEL COMPACTO Y HORARIO */
+.panel-compact {
+  padding: 14px 16px;
+  gap: 11px;
+}
+
+.panel-header-tight {
+  gap: 8px;
+}
+
+.panel-header-tight h2 {
+  font-size: 0.98rem;
+}
+
+.chart-inspector-single {
+  padding: 7px 11px;
+  font-size: 0.76rem;
+}
+
+.inspector-focused {
+  color: #e2e8f0;
+}
+
+/* SENSORES BENTO 2x2 (MÓVIL) / 4x2 (ESCRITORIO) */
+.bento-header-row {
+  padding: 0 2px;
+}
+
+.bento-section-title {
+  font-size: 1.02rem;
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 760px) {
+  .bento-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.bento-tile {
+  padding: 13px;
+  border-radius: 16px;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.16s, transform 0.14s;
+}
+
+.bento-tile:hover,
+.bento-tile:active {
+  border-color: var(--sky);
+  transform: translateY(-1px);
+}
+
+.bento-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.bento-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.bento-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bento-tag {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  color: var(--text-dim);
+  background: rgba(6, 13, 26, 0.55);
+}
+
+.sensor-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* RADAR A PANTALLA COMPLETA CON CONTROLES FLOTANTES */
+.radar-fullscreen-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.radar-map-fullscreen {
+  height: calc(100dvh - 156px);
+  min-height: 460px;
+}
+
+.radar-glass-bar {
+  background: rgba(6, 13, 26, 0.84) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+}
+
+.radar-overlay-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 460;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.radar-overlay-bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 460;
+  border-radius: 13px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radar-overlay-timeline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.btn-play-compact {
+  padding: 6px 9px;
+}
+
+.radar-mini-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+/* 10 DÍAS COMPACTO */
+.daily-list-compact {
+  gap: 6px;
+}
+
+.daily-row-compact {
+  grid-template-columns: 92px 68px 1fr 22px;
+  padding: 9px 11px;
+  gap: 8px;
+}
+
+/* MATRIZ COMPARATIVA MULTI-MODELO */
+.model-matrix-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(6, 13, 26, 0.55);
+}
+
+.model-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.model-matrix th,
+.model-matrix td {
+  padding: 9px 10px;
+  text-align: right;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.model-matrix th:first-child,
+.model-matrix td:first-child {
+  text-align: left;
+  color: var(--text-dim);
+  font-family: 'Inter', sans-serif;
+}
+
+.model-matrix th small {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--sky);
+  font-weight: 500;
+}
+
+.model-matrix tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.note-collapse-btn {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: var(--sky);
+  font-size: 0.77rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.models-footnote {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding-top: 6px;
+  border-top: 1px solid var(--glass-border);
+}

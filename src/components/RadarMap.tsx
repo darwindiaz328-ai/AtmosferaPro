@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, Layers, Pause, Play, Radar } from 'lucide-react';
+import { Crosshair, Layers, Pause, Play } from 'lucide-react';
 import type { LocationInfo, RainViewerFrame, RainViewerResponse } from '../types/weather';
 
 interface RadarMapProps {
@@ -26,7 +26,7 @@ const BASE_TILE_URLS: Record<BaseMapMode, { url: string; attribution: string; la
   sat: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     attribution: '&copy; Esri World Imagery',
-    label: 'Satélite',
+    label: 'Sat',
   },
 };
 
@@ -60,14 +60,13 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     }
   }, [frames]);
 
-  // Inicializar mapa Leaflet limpio
   useEffect(() => {
     if (!containerRef.current) return;
 
     const map = L.map(containerRef.current, {
       center: [location.latitude, location.longitude],
       zoom: 7,
-      zoomControl: true,
+      zoomControl: false,
       attributionControl: true,
     });
 
@@ -84,9 +83,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       fillColor: '#0ea5e9',
       fillOpacity: 0.75,
     })
-      .bindTooltip(`${location.name} (${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°)`, {
-        direction: 'top',
-      })
+      .bindTooltip(`${location.name}`, { direction: 'top' })
       .addTo(map);
 
     mapRef.current = map;
@@ -105,7 +102,6 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       mapRef.current = null;
       map.remove();
     };
-    // Solo al montar/desmontar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -116,7 +112,6 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     return () => window.clearTimeout(timer);
   }, [expanded]);
 
-  // Actualizar vista y marcador al cambiar de ubicación
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -125,13 +120,10 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     });
     if (markerRef.current) {
       markerRef.current.setLatLng([location.latitude, location.longitude]);
-      markerRef.current.setTooltipContent(
-        `${location.name} (${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°)`
-      );
+      markerRef.current.setTooltipContent(`${location.name}`);
     }
   }, [location.latitude, location.longitude, location.name]);
 
-  // Cambiar capa base
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -146,7 +138,6 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     baseLayerRef.current.bringToBack();
   }, [baseMode]);
 
-  // Actualizar frame de radar RainViewer
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -168,7 +159,6 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     }).addTo(map);
   }, [rainViewer?.host, frames, frameIndex]);
 
-  // Animación Play/Pausa
   useEffect(() => {
     if (!playing || frames.length <= 1) return;
     const id = window.setInterval(() => {
@@ -182,106 +172,89 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     ? new Intl.DateTimeFormat('es-ES', {
         hour: '2-digit',
         minute: '2-digit',
-        day: '2-digit',
-        month: 'short',
       }).format(new Date(activeFrame.time * 1000))
-    : 'Sin barrido';
+    : '—';
 
   return (
-    <section className="panel-card glass-panel">
-      <div className="panel-header">
-        <div className="panel-title-wrap">
-          <Radar size={18} className="text-sky" />
-          <div>
-            <h2>Radar Meteorológico Doppler en Vivo</h2>
-            <p className="panel-subtitle">Reflectividad de precipitación en tiempo real · RainViewer + Capas</p>
-          </div>
+    <section className="radar-fullscreen-card glass-panel">
+      <div
+        ref={containerRef}
+        className={`radar-leaflet-box ${expanded ? 'radar-map-fullscreen' : ''}`}
+      />
+
+      {/* Controles flotantes superiores */}
+      <div className="radar-overlay-top">
+        <div className="segmented-mini radar-glass-bar" role="group" aria-label="Mapa base">
+          <Layers size={13} className="text-muted" />
+          {(Object.keys(BASE_TILE_URLS) as BaseMapMode[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={baseMode === mode ? 'active' : ''}
+              onClick={() => setBaseMode(mode)}
+            >
+              {BASE_TILE_URLS[mode].label}
+            </button>
+          ))}
         </div>
 
-        <div className="radar-top-controls">
-          <div className="segmented-mini" role="group" aria-label="Mapa base">
-            <Layers size={14} className="text-muted" />
-            {(Object.keys(BASE_TILE_URLS) as BaseMapMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className={baseMode === mode ? 'active' : ''}
-                onClick={() => setBaseMode(mode)}
-              >
-                {BASE_TILE_URLS[mode].label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            onClick={() => mapRef.current?.setView([location.latitude, location.longitude], 7, { animate: true })}
-            title="Recentrar mapa en la zona"
-          >
-            <Crosshair size={14} />
-            <span>Recentrar</span>
-          </button>
-        </div>
-      </div>
-
-      <div className="radar-map-wrapper">
-        <div
-          ref={containerRef}
-          className={`radar-leaflet-box ${expanded ? 'radar-map-expanded' : ''}`}
-        />
-        <div className="radar-legend">
-          <span className="legend-title">Intensidad:</span>
-          <span className="legend-item">
-            <i style={{ background: '#38bdf8' }} /> Ligera
-          </span>
-          <span className="legend-item">
-            <i style={{ background: '#22c55e' }} /> Moderada
-          </span>
-          <span className="legend-item">
-            <i style={{ background: '#facc15' }} /> Fuerte
-          </span>
-          <span className="legend-item">
-            <i style={{ background: '#ef4444' }} /> Tormenta
-          </span>
-        </div>
-      </div>
-
-      <div className="radar-timeline">
         <button
           type="button"
-          className="btn-play"
-          onClick={() => setPlaying((p) => !p)}
-          disabled={frames.length <= 1}
-          title={playing ? 'Pausar animación de radar' : 'Reproducir animación de radar'}
+          className="btn-ghost btn-sm radar-glass-bar"
+          onClick={() => mapRef.current?.setView([location.latitude, location.longitude], 7, { animate: true })}
+          title="Recentrar mapa en la zona"
         >
-          {playing ? <Pause size={15} /> : <Play size={15} />}
-          <span>{playing ? 'Pausar' : 'Animar'}</span>
+          <Crosshair size={14} className="text-sky" />
+          <span>Centrar</span>
         </button>
+      </div>
 
-        <input
-          type="range"
-          min={0}
-          max={Math.max(0, frames.length - 1)}
-          value={frameIndex}
-          disabled={frames.length <= 1}
-          onChange={(e) => {
-            setPlaying(false);
-            setFrameIndex(Number(e.target.value));
-          }}
-          aria-label="Línea temporal del radar"
-          className="radar-slider"
-        />
+      {/* Controles flotantes inferiores */}
+      <div className="radar-overlay-bottom radar-glass-bar">
+        <div className="radar-overlay-timeline">
+          <button
+            type="button"
+            className="btn-play btn-play-compact"
+            onClick={() => setPlaying((p) => !p)}
+            disabled={frames.length <= 1}
+            aria-label={playing ? 'Pausar radar' : 'Animar radar'}
+          >
+            {playing ? <Pause size={14} /> : <Play size={14} />}
+          </button>
 
-        <div className="radar-time-badge mono">
-          <span>{frameTimeLabel}</span>
-          {activeFrame && (
-            <span className={`frame-tag ${activeFrame.kind === 'nowcast' ? 'tag-nowcast' : 'tag-past'}`}>
-              {activeFrame.kind === 'nowcast' ? 'Pronóstico' : 'Observado'}
-            </span>
-          )}
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, frames.length - 1)}
+            value={frameIndex}
+            disabled={frames.length <= 1}
+            onChange={(e) => {
+              setPlaying(false);
+              setFrameIndex(Number(e.target.value));
+            }}
+            aria-label="Línea temporal del radar"
+            className="radar-slider"
+          />
+
+          <div className="radar-time-badge mono">
+            <strong>{frameTimeLabel}</strong>
+            {activeFrame && (
+              <span className={`frame-tag ${activeFrame.kind === 'nowcast' ? 'tag-nowcast' : 'tag-past'}`}>
+                {activeFrame.kind === 'nowcast' ? 'Prev.' : 'Real'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="radar-mini-legend">
+          <span className="legend-item"><i style={{ background: '#38bdf8' }} /> Débil</span>
+          <span className="legend-item"><i style={{ background: '#22c55e' }} /> Mod.</span>
+          <span className="legend-item"><i style={{ background: '#facc15' }} /> Fuerte</span>
+          <span className="legend-item"><i style={{ background: '#ef4444' }} /> Tormenta</span>
         </div>
       </div>
     </section>
   );
 };
+
+export default RadarMap;
