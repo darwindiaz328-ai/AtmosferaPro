@@ -1,0 +1,221 @@
+import type {
+  AirQualityResponse,
+  LocationInfo,
+  MultiModelResponse,
+  OpenMeteoForecastResponse,
+  RainViewerResponse,
+  WeatherDataBundle,
+} from '../types/weather';
+import { getNativeGpsCoordinates } from '../utils/nativeBridge';
+
+const CACHE_PREFIX = 'meteo_cache_';
+const SAVED_LOCATIONS_KEY = 'meteo_saved_locations_v1';
+
+interface BigDataCloudResponse {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+}
+
+interface GeoJsResponse {
+  city?: string;
+  region?: string;
+  country?: string;
+  latitude?: string;
+  longitude?: string;
+  timezone?: string;
+}
+
+export interface GeocodingResult {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  elevation?: number;
+  country?: string;
+  admin1?: string;
+  timezone?: string;
+}
+
+async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 10000): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} en ${url}`);
+    }
+    return (await res.json()) as T;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function reverseGeocode(lat: number, lon: number): Promise<LocationInfo> {
+  try {
+    const data = await fetchJsonWithTimeout<BigDataCloudResponse>(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=es`,
+      6000
+    );
+    const cityName = data.city || data.locality || data.principalSubdivision || 'Ubicación GPS';
+    return {
+      name: cityName,
+      admin1: data.principalSubdivision && data.principalSubdivision !== cityName ? data.principalSubdivision : undefined,
+      country: data.countryName || 'Coordenadas GPS',
+      latitude: lat,
+      longitude: lon,
+      source: 'gps',
+    };
+  } catch {
+    return {
+      name: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+      country: 'Ubicación GPS',
+      latitude: lat,
+      longitude: lon,
+      source: 'gps',
+    };
+  }
+}
+
+export async function detectUserLocation(forceGpsOnly = false): Promise<LocationInfo> {
+  // 1. Intentar GPS nativo del teléfono o del navegador
+  try {
+    const coords = await getNativeGpsCoordinates();
+    return await reverseGeocode(coords.latitude, coords.longitude);
+  } catch (err) {
+    if (forceGpsOnly) {
+      throw err;
+    }
+  }
+
+  // 2. Fallback por IP
+  try {
+    const ipData = await fetchJsonWithTimeout<GeoJsResponse>('https://get.geojs.io/v1/ip/geo.json', 5500);
+    const lat = Number(ipData.latitude);
+    const lon = Number(ipData.longitude);
+    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+      return {
+        name: ipData.city || ipData.region || 'Mi Zona',
+        admin1: ipData.region && ipData.region !== ipData.city ? ipData.region : undefined,
+        country: ipData.country || 'Detección IP',
+        latitude: lat,
+        longitude: lon,
+        timezone: ipData.timezone,
+        source: 'ip',
+      };
+    }
+  } catch {
+    // Continuar al fallback seguro
+  }
+
+  // 3. Fallback de seguridad
+  return {
+    name: 'Caracas',
+    admin1: 'Distrito Capital',
+    country: 'Venezuela',
+    latitude: 10.4806,
+    longitude: -66.9036,
+    source: 'search',
+  };
+}
+
+export async function searchLocations(query: string): Promise<LocationInfo[]> {
+  const clean = query.trim();
+  if (clean.length < 2) return [];
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=6&language=es&format=json`;
+  const data = await fetchJsonWithTimeout<{ results?: GeocodingResult[] }>(url, 7000);
+  if (!data.results?.length) return [];
+  return data.results.map((r) => ({
+    name: r.name,
+    admin1: r.admin1,
+    country: r.country || '',
+    latitude: r.latitude,
+    longitude: r.longitude,
+    elevation: r.elevation,
+    timezone: r.timezone,
+    source: 'search',
+  }));
+}
+
+function getCacheKey(lat: number, lon: number): string {
+  return `${CACHE_PREFIX}${lat.toFixed(2)}_${lon.toFixed(2)}`;
+}
+
+export async function fetchFullWeather(location: LocationInfo): Promise<WeatherDataBundle> {
+  const { latitude, longitude } = location;
+
+  const forecastUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+    `&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,cape,freezing_level_height,shortwave_radiation` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,rain_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
+    `&timezone=auto&forecast_days=10`;
+
+  const airQualityUrl =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}` +
+    `&current=european_aqi,us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust,uv_index&timezone=auto`;
+
+  const multiModelUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
+    `&hourly=temperature_2m,precipitation,wind_speed_10m,cloud_cover&models=ecmwf_ifs025,gfs_seamless,icon_seamless&forecast_days=2&timezone=auto`;
+
+  const rainViewerUrl = 'https://api.rainviewer.com/public/weather-maps.json';
+
+  const [forecastRes, aqRes, multiRes, rvRes] = await Promise.allSettled([
+    fetchJsonWithTimeout<OpenMeteoForecastResponse>(forecastUrl, 12000),
+    fetchJsonWithTimeout<AirQualityResponse>(airQualityUrl, 9000),
+    fetchJsonWithTimeout<MultiModelResponse>(multiModelUrl, 10000),
+    fetchJsonWithTimeout<RainViewerResponse>(rainViewerUrl, 8000),
+  ]);
+
+  if (forecastRes.status === 'fulfilled') {
+    const bundle: WeatherDataBundle = {
+      forecast: forecastRes.value,
+      airQuality: aqRes.status === 'fulfilled' ? aqRes.value : null,
+      multiModel: multiRes.status === 'fulfilled' ? multiRes.value : null,
+      rainViewer: rvRes.status === 'fulfilled' ? rvRes.value : null,
+      fetchedAt: new Date().toISOString(),
+      fromCache: false,
+    };
+
+    try {
+      localStorage.setItem(getCacheKey(latitude, longitude), JSON.stringify(bundle));
+    } catch {
+      // Ignorar si el almacenamiento local está lleno
+    }
+    return bundle;
+  }
+
+  // Fallback a caché local si falla la red
+  try {
+    const raw = localStorage.getItem(getCacheKey(latitude, longitude));
+    if (raw) {
+      const cached = JSON.parse(raw) as WeatherDataBundle;
+      return { ...cached, fromCache: true };
+    }
+  } catch {
+    // Continuar con error
+  }
+
+  throw new Error('No se pudo obtener el estado meteorológico en tiempo real. Verifique su conexión.');
+}
+
+export function loadSavedLocations(): LocationInfo[] {
+  try {
+    const raw = localStorage.getItem(SAVED_LOCATIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocationInfo[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocationsList(locations: LocationInfo[]): void {
+  try {
+    localStorage.setItem(SAVED_LOCATIONS_KEY, JSON.stringify(locations));
+  } catch {
+    // Ignorar error de almacenamiento
+  }
+}
