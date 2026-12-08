@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  ChevronRight,
   Cloud,
   Droplets,
   Gauge,
+  Navigation,
   Sun,
   Sunrise,
   Wind,
@@ -95,6 +97,10 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
   const sunY = 92 - 66 * Math.sin(sunAngle);
   const moon = computeMoonPhase(new Date(current.time));
 
+  const baroPinPct = Math.max(5, Math.min(95, ((current.pressure_msl - 980) / 60) * 100));
+  const uvPinPct = Math.max(4, Math.min(96, (uvNow / 12) * 100));
+  const aqiPinPct = usAqi != null ? Math.max(4, Math.min(96, (usAqi / 200) * 100)) : 8;
+
   const openDetail = (key: SensorKey) => {
     triggerHaptic('light');
     setSelectedSensor(key);
@@ -104,124 +110,180 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
     <>
       <div className="bento-header-row">
         <div>
-          <h2 className="bento-section-title">Sensores Atmosféricos y Calidad del Aire</h2>
-          <p className="panel-subtitle">Toca cualquier instrumento para abrir su lectura técnica completa</p>
+          <h2 className="bento-section-title">Instrumentación Atmosférica</h2>
+          <p className="panel-subtitle">Toca cualquier módulo para desplegar su telemetría detallada</p>
         </div>
       </div>
 
       <section className="bento-grid">
         {/* 1. Viento */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('wind')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('wind')}>
           <div className="bento-top">
-            <Wind size={15} className="text-cyan" />
-            <span>Viento</span>
+            <span className="bento-icon-pill pill-cyan">
+              <Wind size={13} />
+            </span>
+            <span>VIENTO</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
-          <div className="bento-value mono">{formatSpeed(current.wind_speed_10m, units)}</div>
+          <div className="bento-value-row">
+            <span className="bento-value mono">{formatSpeed(current.wind_speed_10m, units)}</span>
+            <span
+              className="bento-mini-compass"
+              style={{ transform: `rotate(${current.wind_direction_10m + 180}deg)` }}
+            >
+              <Navigation size={12} />
+            </span>
+          </div>
           <div className="bento-sub mono">
             {windCardinal} {Math.round(current.wind_direction_10m)}° · Racha {formatSpeed(current.wind_gusts_10m, units)}
           </div>
-          <span className="bento-tag">Beaufort {beaufort.force}</span>
+          <div className="bento-micro-footer">
+            <span className="bento-tag">Beaufort {beaufort.force} · {beaufort.name}</span>
+          </div>
         </button>
 
         {/* 2. Barómetro */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('barometer')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('barometer')}>
           <div className="bento-top">
-            <Gauge size={15} className="text-amber" />
-            <span>Barómetro</span>
+            <span className="bento-icon-pill pill-amber">
+              <Gauge size={13} />
+            </span>
+            <span>BARÓMETRO</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
           <div className="bento-value mono">{formatPressure(current.pressure_msl, units)}</div>
-          <div className="bento-sub mono">
-            Δ3h: {trend.delta3h >= 0 ? '+' : ''}{trend.delta3h.toFixed(1)} hPa
+          <div className="bento-mini-spectrum baro-mini-grad">
+            <i style={{ left: `${baroPinPct}%` }} />
           </div>
-          <span className="bento-tag">{trend.label}</span>
+          <div className="bento-sub mono">
+            {trend.delta3h >= 0 ? '▲ +' : '▼ '}{trend.delta3h.toFixed(1)} hPa · {trend.label}
+          </div>
         </button>
 
         {/* 3. Humedad y Rocío */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('humidity')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('humidity')}>
           <div className="bento-top">
-            <Droplets size={15} className="text-sky" />
-            <span>Humedad / Rocío</span>
+            <span className="bento-icon-pill pill-sky">
+              <Droplets size={13} />
+            </span>
+            <span>HUMEDAD · ROCÍO</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
           <div className="bento-value mono">{Math.round(current.relative_humidity_2m)}%</div>
-          <div className="bento-sub mono">Rocío: {formatTemp(dewPoint, units, 1)}</div>
-          <span className="bento-tag" style={{ color: dewComfort.color, borderColor: dewComfort.color }}>
-            {dewComfort.level}
-          </span>
+          <div className="bento-mini-progress">
+            <i style={{ width: `${Math.min(100, current.relative_humidity_2m)}%`, background: dewComfort.color }} />
+          </div>
+          <div className="bento-sub mono">
+            Rocío {formatTemp(dewPoint, units, 1)} · <strong style={{ color: dewComfort.color }}>{dewComfort.level}</strong>
+          </div>
         </button>
 
         {/* 4. Calidad del Aire */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('aqi')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('aqi')}>
           <div className="bento-top">
-            <Activity size={15} className="text-emerald" />
-            <span>Calidad Aire</span>
+            <span className="bento-icon-pill pill-emerald">
+              <Activity size={13} />
+            </span>
+            <span>CALIDAD AIRE</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
           <div className="bento-value mono" style={{ color: aqiInfo.color }}>
             {usAqi != null ? `AQI ${Math.round(usAqi)}` : 'N/D'}
           </div>
-          <div className="bento-sub mono">
-            PM2.5: {aq?.pm2_5 != null ? `${aq.pm2_5.toFixed(1)} µg/m³` : '—'}
+          <div className="bento-mini-spectrum uv-mini-grad">
+            <i style={{ left: `${aqiPinPct}%` }} />
           </div>
-          <span className="bento-tag" style={{ color: aqiInfo.color, borderColor: aqiInfo.color }}>
-            {aqiInfo.level}
-          </span>
+          <div className="bento-sub mono">
+            {aqiInfo.level} · PM2.5 {aq?.pm2_5 != null ? `${aq.pm2_5.toFixed(1)}` : '—'}
+          </div>
         </button>
 
         {/* 5. Nubosidad y Visibilidad */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('clouds')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('clouds')}>
           <div className="bento-top">
-            <Cloud size={15} className="text-slate" />
-            <span>Nubes / Visib.</span>
+            <span className="bento-icon-pill pill-slate">
+              <Cloud size={13} />
+            </span>
+            <span>NUBES · VISIB.</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
           <div className="bento-value mono">{Math.round(current.cloud_cover)}%</div>
-          <div className="bento-sub mono">Visib: {formatVisibility(visibility, units)}</div>
-          <span className="bento-tag mono">{Math.round(radiation)} W/m²</span>
+          <div className="bento-mini-progress">
+            <i style={{ width: `${Math.min(100, current.cloud_cover)}%`, background: 'linear-gradient(90deg, #64748b, #cbd5e1)' }} />
+          </div>
+          <div className="bento-sub mono">
+            Vis {formatVisibility(visibility, units)} · {Math.round(radiation)} W/m²
+          </div>
         </button>
 
         {/* 6. Convección CAPE */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('cape')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('cape')}>
           <div className="bento-top">
-            <Zap size={15} className="text-amber" />
-            <span>CAPE / 0°C</span>
+            <span className="bento-icon-pill pill-amber">
+              <Zap size={13} />
+            </span>
+            <span>CONVECCIÓN CAPE</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
-          <div className="bento-value mono">{Math.round(cape)} J/kg</div>
+          <div className="bento-value mono">{Math.round(cape)} <small>J/kg</small></div>
           <div className="bento-sub mono">
-            0°C: {freezingM != null ? `${Math.round(freezingM)} m` : 'N/D'}
+            Isoterma 0°C: {freezingM != null ? `${Math.round(freezingM)} m` : 'N/D'}
           </div>
-          <span className="bento-tag" style={{ color: capeInfo.color, borderColor: capeInfo.color }}>
-            {capeInfo.level}
-          </span>
+          <div className="bento-micro-footer">
+            <span className="bento-tag" style={{ color: capeInfo.color, borderColor: capeInfo.color }}>
+              {capeInfo.level}
+            </span>
+          </div>
         </button>
 
         {/* 7. Índice UV */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('uv')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('uv')}>
           <div className="bento-top">
-            <Sun size={15} className="text-amber" />
-            <span>Índice UV</span>
+            <span className="bento-icon-pill pill-amber">
+              <Sun size={13} />
+            </span>
+            <span>RADIACIÓN UV</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
           <div className="bento-value mono" style={{ color: uvInfo.color }}>
-            {uvNow.toFixed(1)}
+            UV {uvNow.toFixed(1)}
           </div>
-          <div className="bento-sub mono">Máx hoy: {uvMaxToday.toFixed(1)}</div>
-          <span className="bento-tag" style={{ color: uvInfo.color, borderColor: uvInfo.color }}>
-            {uvInfo.level}
-          </span>
+          <div className="bento-mini-spectrum uv-mini-grad">
+            <i style={{ left: `${uvPinPct}%` }} />
+          </div>
+          <div className="bento-sub mono">
+            {uvInfo.level} · Pico hoy {uvMaxToday.toFixed(1)}
+          </div>
         </button>
 
         {/* 8. Sol y Luna */}
-        <button type="button" className="bento-tile glass-panel" onClick={() => openDetail('astro')}>
+        <button type="button" className="bento-tile bento-luxury glass-panel" onClick={() => openDetail('astro')}>
           <div className="bento-top">
-            <Sunrise size={15} className="text-amber" />
-            <span>Sol y Luna</span>
+            <span className="bento-icon-pill pill-amber">
+              <Sunrise size={13} />
+            </span>
+            <span>CICLO ASTRAL</span>
+            <ChevronRight size={13} className="bento-chevron" />
           </div>
-          <div className="bento-value mono">{moon.emoji} {moon.illuminationPct}%</div>
+          <div className="bento-astro-mini">
+            <span className="bento-value mono">{moon.emoji} {moon.illuminationPct}%</span>
+            <svg viewBox="0 0 64 26" className="bento-mini-arc" aria-hidden="true">
+              <path d="M 4 22 A 28 20 0 0 1 60 22" fill="none" stroke="rgba(250,204,21,0.3)" strokeWidth="2" strokeDasharray="2 2" />
+              <circle
+                cx={32 + 28 * Math.cos(sunAngle)}
+                cy={22 - 18 * Math.sin(sunAngle)}
+                r="3.2"
+                fill="#facc15"
+              />
+            </svg>
+          </div>
           <div className="bento-sub mono">
-            {formatLocalTime(sunriseIso)} → {formatLocalTime(sunsetIso)}
+            ☀ {formatLocalTime(sunriseIso)} → {formatLocalTime(sunsetIso)}
           </div>
-          <span className="bento-tag">{moon.phaseName}</span>
         </button>
       </section>
 
-      {/* Bottom Sheet de detalle técnico al tocar cualquier instrumento */}
+      {/* Bottom Sheet de detalle técnico */}
       {selectedSensor && (
         <div
           className="modal-backdrop sheet-backdrop"
@@ -303,10 +365,7 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
                   </span>
                 </div>
                 <div className="baro-scale">
-                  <div
-                    className="baro-marker"
-                    style={{ left: `${Math.max(4, Math.min(96, ((current.pressure_msl - 980) / 60) * 100))}%` }}
-                  />
+                  <div className="baro-marker" style={{ left: `${baroPinPct}%` }} />
                 </div>
                 <div className="baro-labels mono">
                   <span>980 Baja</span>
@@ -440,7 +499,7 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
                   </div>
                 </div>
                 <div className="uv-spectrum">
-                  <div className="uv-pin" style={{ left: `${Math.max(3, Math.min(97, (uvNow / 12) * 100))}%` }} />
+                  <div className="uv-pin" style={{ left: `${uvPinPct}%` }} />
                 </div>
                 <p className="metric-foot">
                   <strong>Nivel {uvInfo.level}:</strong> {uvInfo.advice}

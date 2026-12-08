@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BarChart3 } from 'lucide-react';
+import React, { useId, useMemo, useState } from 'react';
+import { Clock } from 'lucide-react';
 import type { OpenMeteoForecastResponse, UnitSystem } from '../types/weather';
 import {
   convertSpeedValue,
@@ -13,6 +13,7 @@ import {
   getSpeedUnitSymbol,
   getTempUnitSymbol,
 } from '../utils/meteoPhysics';
+import { triggerHaptic } from '../utils/nativeBridge';
 import { WeatherIcon } from './WeatherIcon';
 
 interface HourlyForecastChartProps {
@@ -38,7 +39,26 @@ interface HourPoint {
   code: number;
 }
 
+function buildSmoothCurve(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ forecast, units }) => {
+  const areaGradId = useId().replace(/:/g, '');
   const [mode, setMode] = useState<ChartMode>('temp');
   const [viewKind, setViewKind] = useState<ViewKind>('strip');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -70,11 +90,11 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
   const activePoint = hours[activeIdx];
 
   const width = 920;
-  const height = 160;
-  const padL = 44;
-  const padR = 18;
+  const height = 165;
+  const padL = 42;
+  const padR = 16;
   const padT = 16;
-  const padB = 28;
+  const padB = 26;
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
 
@@ -84,15 +104,22 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
     const getX = (i: number) =>
       padL + (hours.length > 1 ? (i / (hours.length - 1)) * innerW : innerW / 2);
 
-    const buildPath = (vals: number[], minV: number, maxV: number) => {
+    const toCoords = (vals: number[], minV: number, maxV: number) => {
       const span = Math.max(0.001, maxV - minV);
-      return vals
-        .map((v, i) => {
-          const x = getX(i);
-          const y = padT + innerH - ((v - minV) / span) * innerH;
-          return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-        })
-        .join(' ');
+      return vals.map((v, i) => ({
+        x: getX(i),
+        y: padT + innerH - ((v - minV) / span) * innerH,
+      }));
+    };
+
+    const makeSeries = (label: string, color: string, vals: number[], minV: number, maxV: number, dashed = false) => {
+      const pts = toCoords(vals, minV, maxV);
+      const path = buildSmoothCurve(pts);
+      const areaPath =
+        pts.length > 1
+          ? `${path} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + innerH).toFixed(1)} Z`
+          : '';
+      return { label, color, path, areaPath, pts, dashed };
     };
 
     if (mode === 'temp') {
@@ -106,10 +133,11 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         minV,
         maxV,
         unitLabel: getTempUnitSymbol(units),
+        primaryColor: '#38bdf8',
         series: [
-          { label: 'Temp', color: '#38bdf8', path: buildPath(tVals, minV, maxV), dashed: false },
-          { label: 'Sensación', color: '#f59e0b', path: buildPath(aVals, minV, maxV), dashed: true },
-          { label: 'Rocío', color: '#34d399', path: buildPath(dVals, minV, maxV), dashed: false },
+          makeSeries('Temp', '#38bdf8', tVals, minV, maxV, false),
+          makeSeries('Sensación', '#f59e0b', aVals, minV, maxV, true),
+          makeSeries('Rocío', '#34d399', dVals, minV, maxV, false),
         ],
         bars: null as number[] | null,
       };
@@ -123,9 +151,8 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         minV: 0,
         maxV: 100,
         unitLabel: '%',
-        series: [
-          { label: 'Prob. lluvia', color: '#38bdf8', path: buildPath(pops, 0, 100), dashed: false },
-        ],
+        primaryColor: '#38bdf8',
+        series: [makeSeries('Prob. lluvia', '#38bdf8', pops, 0, 100, false)],
         bars: rains.map((r) => (r / maxRain) * innerH),
       };
     }
@@ -139,9 +166,10 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         minV,
         maxV,
         unitLabel: getSpeedUnitSymbol(units),
+        primaryColor: '#22d3ee',
         series: [
-          { label: 'Viento', color: '#22d3ee', path: buildPath(wVals, minV, maxV), dashed: false },
-          { label: 'Rachas', color: '#f97316', path: buildPath(gVals, minV, maxV), dashed: true },
+          makeSeries('Viento', '#22d3ee', wVals, minV, maxV, false),
+          makeSeries('Rachas', '#fb923c', gVals, minV, maxV, true),
         ],
         bars: null,
       };
@@ -155,9 +183,8 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         minV,
         maxV,
         unitLabel: 'hPa',
-        series: [
-          { label: 'Presión', color: '#a78bfa', path: buildPath(pVals, minV, maxV), dashed: false },
-        ],
+        primaryColor: '#a78bfa',
+        series: [makeSeries('Presión', '#a78bfa', pVals, minV, maxV, false)],
         bars: null,
       };
     }
@@ -169,9 +196,10 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
       minV: 0,
       maxV: maxCape,
       unitLabel: 'J/kg',
+      primaryColor: '#f43f5e',
       series: [
-        { label: 'CAPE', color: '#f43f5e', path: buildPath(capeVals, 0, maxCape), dashed: false },
-        { label: 'UV×150', color: '#facc15', path: buildPath(uvScaled, 0, maxCape), dashed: true },
+        makeSeries('CAPE', '#f43f5e', capeVals, 0, maxCape, false),
+        makeSeries('UV×150', '#facc15', uvScaled, 0, maxCape, true),
       ],
       bars: null,
     };
@@ -184,38 +212,46 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
     if (!activePoint) return '';
     switch (mode) {
       case 'temp':
-        return `T ${formatTemp(activePoint.tempC, units)} · ST ${formatTemp(activePoint.apparentC, units)} · Rocío ${formatTemp(activePoint.dewPointC, units)}`;
+        return `${formatTemp(activePoint.tempC, units)} · ST ${formatTemp(activePoint.apparentC, units)} · Rocío ${formatTemp(activePoint.dewPointC, units)}`;
       case 'precip':
-        return `Lluvia ${formatPrecip(activePoint.precipMm, units)} · Prob. ${Math.round(activePoint.popPct)}%`;
+        return `${formatPrecip(activePoint.precipMm, units)} · Prob. ${Math.round(activePoint.popPct)}%`;
       case 'wind':
-        return `Viento ${formatSpeed(activePoint.windKmh, units)} · Rachas ${formatSpeed(activePoint.gustKmh, units)}`;
+        return `${formatSpeed(activePoint.windKmh, units)} · Rachas ${formatSpeed(activePoint.gustKmh, units)}`;
       case 'pressure':
-        return `Presión MSL ${formatPressure(activePoint.pressureHpa, units)}`;
+        return `${formatPressure(activePoint.pressureHpa, units)}`;
       case 'convection':
         return `CAPE ${Math.round(activePoint.cape)} J/kg · UV ${activePoint.uv.toFixed(1)}`;
     }
   }, [activePoint, mode, units]);
 
+  const activePrimaryPt = chartData?.series[0]?.pts[activeIdx];
+
   return (
     <section className="panel-card panel-compact glass-panel">
       <div className="panel-header panel-header-tight">
         <div className="panel-title-wrap">
-          <BarChart3 size={17} className="text-sky" />
-          <h2>Próximas 48 Horas</h2>
+          <Clock size={16} className="text-sky" />
+          <h2>Evolución Horaria</h2>
         </div>
 
         <div className="segmented-mini" role="tablist" aria-label="Modo de vista horaria">
           <button
             type="button"
             className={viewKind === 'strip' ? 'active' : ''}
-            onClick={() => setViewKind('strip')}
+            onClick={() => {
+              triggerHaptic('light');
+              setViewKind('strip');
+            }}
           >
-            Hora a hora
+            24h Cápsulas
           </button>
           <button
             type="button"
             className={viewKind === 'chart' ? 'active' : ''}
-            onClick={() => setViewKind('chart')}
+            onClick={() => {
+              triggerHaptic('light');
+              setViewKind('chart');
+            }}
           >
             Curva 48h
           </button>
@@ -223,20 +259,29 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
       </div>
 
       {viewKind === 'strip' ? (
-        <div className="hourly-strip">
-          {hours.slice(0, 24).map((h, i) => (
-            <button
-              key={h.time}
-              type="button"
-              className={`hourly-chip ${activeIdx === i ? 'active' : ''}`}
-              onClick={() => setHoverIdx(i)}
-            >
-              <span className="mono">{formatLocalTime(h.time)}</span>
-              <WeatherIcon code={h.code} size={20} />
-              <strong className="mono">{formatTemp(h.tempC, units, 0)}</strong>
-              <span className="chip-pop mono">{Math.round(h.popPct)}%</span>
-            </button>
-          ))}
+        <div className="hourly-strip hourly-strip-modern">
+          {hours.slice(0, 24).map((h, i) => {
+            const pop = Math.round(h.popPct);
+            return (
+              <button
+                key={h.time}
+                type="button"
+                className={`hourly-chip hourly-capsule ${activeIdx === i ? 'active' : ''} ${i === 0 ? 'is-now' : ''}`}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setHoverIdx(i);
+                }}
+              >
+                <span className="capsule-time mono">{i === 0 ? 'Ahora' : formatLocalTime(h.time)}</span>
+                <WeatherIcon code={h.code} size={26} />
+                <strong className="capsule-temp mono">{formatTemp(h.tempC, units, 0)}</strong>
+                <div className="capsule-rain-track" title={`Probabilidad de lluvia ${pop}%`}>
+                  <i style={{ width: `${Math.max(pop > 0 ? 14 : 0, pop)}%` }} />
+                </div>
+                <span className="chip-pop mono">{pop > 0 ? `${pop}%` : '·'}</span>
+              </button>
+            );
+          })}
         </div>
       ) : (
         <>
@@ -254,7 +299,10 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                 role="tab"
                 aria-selected={mode === tab.id}
                 className={mode === tab.id ? 'active' : ''}
-                onClick={() => setMode(tab.id as ChartMode)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setMode(tab.id as ChartMode);
+                }}
               >
                 {tab.label}
               </button>
@@ -264,7 +312,7 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
           {activePoint && (
             <div className="chart-inspector chart-inspector-single mono">
               <span className="inspector-time">
-                <WeatherIcon code={activePoint.code} size={16} />
+                <WeatherIcon code={activePoint.code} size={18} />
                 <strong>{formatLocalTime(activePoint.time)}</strong>
               </span>
               <span className="inspector-focused">{focusedSummary}</span>
@@ -278,6 +326,13 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                 className="hourly-svg"
                 onMouseLeave={() => setHoverIdx(null)}
               >
+                <defs>
+                  <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={chartData.primaryColor} stopOpacity="0.34" />
+                    <stop offset="100%" stopColor={chartData.primaryColor} stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
+
                 {[0, 0.5, 1].map((ratio) => {
                   const y = padT + innerH * ratio;
                   const val = chartData.maxV - (chartData.maxV - chartData.minV) * ratio;
@@ -288,8 +343,8 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                         y1={y}
                         x2={width - padR}
                         y2={y}
-                        stroke="rgba(148,163,184,0.14)"
-                        strokeDasharray="3 3"
+                        stroke="rgba(148,163,184,0.12)"
+                        strokeDasharray="3 4"
                       />
                       <text x={padL - 8} y={y + 4} textAnchor="end" className="svg-axis-text">
                         {Math.round(val)}
@@ -309,11 +364,16 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                         y={padT + innerH - barH}
                         width={bw}
                         height={barH}
-                        rx={2}
-                        fill="rgba(56, 189, 248, 0.35)"
+                        rx={2.5}
+                        fill="rgba(56, 189, 248, 0.38)"
                       />
                     );
                   })}
+
+                {/* Relleno degradado bajo la serie principal */}
+                {chartData.series[0]?.areaPath && (
+                  <path d={chartData.series[0].areaPath} fill={`url(#${areaGradId})`} />
+                )}
 
                 {chartData.series.map((s) => (
                   <path
@@ -321,7 +381,7 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                     d={s.path}
                     fill="none"
                     stroke={s.color}
-                    strokeWidth={2.5}
+                    strokeWidth={s.dashed ? 2 : 2.6}
                     strokeDasharray={s.dashed ? '6 4' : undefined}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -332,21 +392,39 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
                   if (i % 6 !== 0) return null;
                   const x = getX(i);
                   return (
-                    <text key={`x-${i}`} x={x} y={height - 6} textAnchor="middle" className="svg-axis-text">
+                    <text key={`x-${i}`} x={x} y={height - 5} textAnchor="middle" className="svg-axis-text">
                       {formatLocalTime(h.time)}
                     </text>
                   );
                 })}
 
-                {activePoint && (
-                  <line
-                    x1={getX(activeIdx)}
-                    y1={padT}
-                    x2={getX(activeIdx)}
-                    y2={padT + innerH}
-                    stroke="rgba(226, 232, 240, 0.45)"
-                    strokeWidth={1.2}
-                  />
+                {activePrimaryPt && (
+                  <g>
+                    <line
+                      x1={activePrimaryPt.x}
+                      y1={padT}
+                      x2={activePrimaryPt.x}
+                      y2={padT + innerH}
+                      stroke="rgba(226, 232, 240, 0.35)"
+                      strokeWidth={1}
+                      strokeDasharray="2 3"
+                    />
+                    <circle
+                      cx={activePrimaryPt.x}
+                      cy={activePrimaryPt.y}
+                      r={7}
+                      fill={chartData.primaryColor}
+                      opacity={0.25}
+                    />
+                    <circle
+                      cx={activePrimaryPt.x}
+                      cy={activePrimaryPt.y}
+                      r={3.8}
+                      fill="#ffffff"
+                      stroke={chartData.primaryColor}
+                      strokeWidth={2}
+                    />
+                  </g>
                 )}
 
                 {hours.map((_, i) => {

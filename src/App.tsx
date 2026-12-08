@@ -546,7 +546,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.1 · Auto-actualización OTA activa · Open-Meteo (ECMWF, GFS, ICON), CAMS y RainViewer.
+                      AtmósferaPro v1.2 · Interfaz Spatial Glass · Auto-actualización OTA activa.
                     </div>
                   </section>
                 </>

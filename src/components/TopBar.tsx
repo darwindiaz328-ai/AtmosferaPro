@@ -52,11 +52,11 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="topbar-left">
         <div className="brand">
           <div className="brand-badge">
-            <Waves size={18} />
+            <Waves size={17} />
           </div>
           <div className="brand-text">
             <div className="brand-title">AtmósferaPro</div>
-            <div className="brand-sub">Estación Sinóptica</div>
+            <div className="brand-sub"> CENTRO SINÓPTICO</div>
           </div>
         </div>
 
@@ -86,11 +86,18 @@ export const TopBar: React.FC<TopBarProps> = ({
               : 'Cambiar ciudad o gestionar zonas favoritas'
           }
         >
-          <MapPin size={14} className="text-sky" />
-          <span className="location-pill-name">
-            {currentLocation ? currentLocation.name : 'Detectando…'}
+          <span className="loc-pin-circle">
+            <MapPin size={12} />
           </span>
-          <ChevronDown size={14} className="text-dim" />
+          <span className="location-pill-stack">
+            <span className="location-pill-name">
+              {currentLocation ? currentLocation.name : 'Detectando…'}
+            </span>
+            {currentLocation?.country && (
+              <span className="location-pill-sub">{currentLocation.country}</span>
+            )}
+          </span>
+          <ChevronDown size={13} className="text-dim" />
         </button>
       </div>
 
@@ -144,7 +151,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title={`Última lectura: ${lastUpdatedLabel} · Auto-refresco en ${formatCountdown(secondsToRefresh)}`}
           aria-label="Actualizar datos"
         >
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />
+          <RefreshCw size={14} className={loading ? 'spin' : ''} />
           <span className="mono refresh-time hide-on-xs">{formatCountdown(secondsToRefresh)}</span>
         </button>
 
@@ -158,7 +165,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="Abrir Boletín Técnico y Compartir"
           aria-label="Boletín Técnico"
         >
-          <FileText size={15} />
+          <FileText size={14} />
           <span className="hide-on-sm">Boletín</span>
         </button>
       </div>

@@ -19,7 +19,6 @@ interface DailyForecastProps {
 }
 
 export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units }) => {
-  // Todos colapsados al inicio para ver la semana completa sin scroll
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const { daily } = forecast;
 
@@ -33,8 +32,8 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
         <div className="panel-title-wrap">
           <CalendarDays size={17} className="text-sky" />
           <div>
-            <h2>Pronóstico a 10 Días</h2>
-            <p className="panel-subtitle">Toca cualquier día para ver viento, UV y radiación solar</p>
+            <h2>Tendencia a 10 Días</h2>
+            <p className="panel-subtitle">Toca cualquier jornada para inspeccionar su perfil completo</p>
           </div>
         </div>
       </div>
@@ -44,15 +43,15 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
           const tMin = daily.temperature_2m_min[idx];
           const tMax = daily.temperature_2m_max[idx];
           const leftPct = ((tMin - globalMin) / totalSpan) * 100;
-          const widthPct = Math.max(6, ((tMax - tMin) / totalSpan) * 100);
+          const widthPct = Math.max(8, ((tMax - tMin) / totalSpan) * 100);
           const code = daily.weather_code[idx];
           const wmo = getWmoInfo(code);
-          const pop = daily.precipitation_probability_max[idx] ?? 0;
+          const pop = Math.round(daily.precipitation_probability_max[idx] ?? 0);
           const precip = daily.precipitation_sum[idx] ?? 0;
           const isOpen = expandedIdx === idx;
 
           return (
-            <div key={dateStr} className={`daily-item ${isOpen ? 'expanded' : ''}`}>
+            <div key={dateStr} className={`daily-item daily-item-luxury ${isOpen ? 'expanded' : ''}`}>
               <button
                 type="button"
                 className="daily-row-btn daily-row-compact"
@@ -67,17 +66,17 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
                 </div>
 
                 <div className="daily-icon-pop">
-                  <WeatherIcon code={code} size={19} />
-                  <span className="mono pop-val">
-                    <Droplets size={11} /> {Math.round(pop)}%
+                  <WeatherIcon code={code} size={22} />
+                  <span className={`mono pop-val ${pop >= 40 ? 'pop-high' : ''}`}>
+                    <Droplets size={10} /> {pop}%
                   </span>
                 </div>
 
                 <div className="daily-temp-range">
                   <span className="mono temp-min">{formatTemp(tMin, units, 0)}</span>
-                  <div className="temp-bar-track">
+                  <div className="temp-bar-track temp-track-luxury">
                     <div
-                      className="temp-bar-fill"
+                      className="temp-bar-fill temp-fill-luxury"
                       style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                     />
                   </div>
@@ -92,7 +91,7 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
               {isOpen && (
                 <div className="daily-detail">
                   <p className="daily-detail-desc">
-                    <strong>{wmo.label}.</strong> Lluvia acumulada: {formatPrecip(precip, units)}. {wmo.advice}
+                    <strong>{wmo.label}.</strong> Acumulado estimado: {formatPrecip(precip, units)}. {wmo.advice}
                   </p>
                   <div className="daily-detail-grid mono">
                     <span>
@@ -100,15 +99,15 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
                       {formatTemp(daily.apparent_temperature_max[idx], units, 0)}
                     </span>
                     <span>
-                      <Wind size={13} /> {formatSpeed(daily.wind_speed_10m_max[idx], units)} (G{' '}
+                      <Wind size={12} /> {formatSpeed(daily.wind_speed_10m_max[idx], units)} (Racha{' '}
                       {formatSpeed(daily.wind_gusts_10m_max[idx], units)},{' '}
                       {getCardinalDirection(daily.wind_direction_10m_dominant[idx])})
                     </span>
                     <span>
-                      <Sun size={13} /> UV {(daily.uv_index_max[idx] ?? 0).toFixed(1)}
+                      <Sun size={12} /> UV {(daily.uv_index_max[idx] ?? 0).toFixed(1)}
                     </span>
                     <span>
-                      Luz {formatLocalTime(daily.sunrise[idx])} → {formatLocalTime(daily.sunset[idx])}
+                      ☀ {formatLocalTime(daily.sunrise[idx])} → {formatLocalTime(daily.sunset[idx])}
                     </span>
                   </div>
                 </div>

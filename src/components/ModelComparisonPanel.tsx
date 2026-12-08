@@ -18,10 +18,10 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
       ? '#f59e0b'
       : '#ef4444';
 
-  const shortNames: Record<string, string> = {
-    ecmwf_ifs025: 'ECMWF',
-    gfs_seamless: 'GFS',
-    icon_seamless: 'ICON',
+  const shortNames: Record<string, { title: string; badge: string }> = {
+    ecmwf_ifs025: { title: 'ECMWF', badge: 'EUROPA' },
+    gfs_seamless: { title: 'GFS', badge: 'NOAA' },
+    icon_seamless: { title: 'ICON', badge: 'DWD' },
   };
 
   return (
@@ -31,40 +31,46 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
           <Cpu size={17} className="text-sky" />
           <div>
             <h2>Consenso Multi-Modelo</h2>
-            <p className="panel-subtitle">ECMWF IFS · NOAA GFS · DWD ICON</p>
+            <p className="panel-subtitle">Convergencia física entre centros globales NWP</p>
           </div>
         </div>
 
         <div className="consensus-badge mono" style={{ borderColor: barColor, color: barColor }}>
           <ShieldCheck size={14} />
           <span>
-            {consensus.confidenceScore}% ({consensus.confidenceLabel})
+            {consensus.confidenceScore}% · {consensus.confidenceLabel}
           </span>
         </div>
       </div>
 
       <div className="confidence-meter-wrap">
-        <div className="confidence-track">
+        <div className="confidence-track confidence-track-luxury">
           <div
             className="confidence-fill"
-            style={{ width: `${consensus.confidenceScore}%`, background: barColor }}
+            style={{
+              width: `${consensus.confidenceScore}%`,
+              background: `linear-gradient(90deg, #38bdf8, ${barColor})`,
+            }}
           />
         </div>
         <p className="consensus-summary">{consensus.summary}</p>
       </div>
 
-      {/* Matriz comparativa compacta sin scroll */}
+      {/* Matriz comparativa elegante */}
       <div className="model-matrix-wrap">
         <table className="model-matrix mono">
           <thead>
             <tr>
-              <th>Variable</th>
-              {consensus.models.map((m) => (
-                <th key={m.id}>
-                  <div>{shortNames[m.id] ?? m.name}</div>
-                  <small>{m.resolution}</small>
-                </th>
-              ))}
+              <th>PARÁMETRO</th>
+              {consensus.models.map((m) => {
+                const meta = shortNames[m.id] ?? { title: m.name, badge: m.resolution };
+                return (
+                  <th key={m.id}>
+                    <div className="matrix-model-title">{meta.title}</div>
+                    <small>{meta.badge} · {m.resolution}</small>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -72,7 +78,7 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
               <td>Temp. actual</td>
               {consensus.models.map((m) => (
                 <td key={m.id}>
-                  {m.available ? formatTemp(m.currentTempC, units, 1) : '—'}
+                  <strong>{m.available ? formatTemp(m.currentTempC, units, 1) : '—'}</strong>
                 </td>
               ))}
             </tr>
@@ -117,13 +123,13 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
         className="note-collapse-btn"
         onClick={() => setShowNote((v) => !v)}
       >
-        <span>Metodología de ingeniería sinóptica</span>
+        <span>Criterio de incertidumbre sinóptica</span>
         {showNote ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button>
 
       {showNote && (
         <div className="methodology-note">
-          Al contrastar simultáneamente el modelo europeo <strong>ECMWF IFS</strong>, el estadounidense <strong>NOAA GFS</strong> y el alemán <strong>DWD ICON</strong>, medimos la dispersión física real (σT y rango de precipitación) para cuantificar la fiabilidad del pronóstico.
+          Al contrastar simultáneamente el modelo europeo <strong>ECMWF IFS</strong>, el estadounidense <strong>NOAA GFS</strong> y el alemán <strong>DWD ICON</strong>, medimos la dispersión térmica (σT) y el rango pluviométrico para cuantificar la fiabilidad real en tu zona.
         </div>
       )}
     </section>
