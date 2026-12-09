@@ -228,7 +228,7 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
 
   return (
     <section className="panel-card panel-compact glass-panel">
-      <div className="panel-header panel-header-tight">
+      <div className="panel-header panel-header-tight hourly-header-stack">
         <div className="panel-title-wrap">
           <Clock size={16} className="text-sky" />
           <h2>Evolución Horaria</h2>

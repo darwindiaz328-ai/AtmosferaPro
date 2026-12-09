@@ -773,7 +773,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.0.2 · Widget Cristal Glass + WorkManager + Alertas · OTA activa.
+                      AtmósferaPro v2.0.3 · Panel Cristal Glass + Widget Glass + WorkManager · OTA activa.
                     </div>
                   </section>
                 </>
