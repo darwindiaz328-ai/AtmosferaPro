@@ -4,8 +4,11 @@ import type { LocationInfo, UnitSystem, WeatherDataBundle } from './types/weathe
 import {
   detectUserLocation,
   fetchFullWeather,
+  loadCachedWeather,
+  loadLastLocation,
   loadSavedLocations,
   refreshAutoGpsLocation,
+  saveLastLocation,
   saveLocationsList,
 } from './services/weatherApi';
 import {
@@ -98,12 +101,18 @@ function getAtmosphereClass(bundle: WeatherDataBundle | null): string {
 }
 
 export function App() {
-  const [location, setLocation] = useState<LocationInfo | null>(null);
+  const [initialSnap] = useState(() => {
+    const lastLoc = loadLastLocation();
+    const cached = loadCachedWeather(lastLoc);
+    return { lastLoc, cached };
+  });
+
+  const [location, setLocation] = useState<LocationInfo | null>(() => initialSnap.lastLoc);
   const [savedLocations, setSavedLocations] = useState<LocationInfo[]>(() => loadSavedLocations());
-  const [bundle, setBundle] = useState<WeatherDataBundle | null>(null);
+  const [bundle, setBundle] = useState<WeatherDataBundle | null>(() => initialSnap.cached);
   const [units, setUnits] = useState<UnitSystem>(() => loadSavedUnits());
   const [activeTab, setActiveTab] = useState<AppTab>('now');
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !initialSnap.cached);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [secondsToRefresh, setSecondsToRefresh] = useState<number>(AUTO_REFRESH_SECONDS);
@@ -209,11 +218,13 @@ export function App() {
       if (controller.signal.aborted) return;
       setBundle(data);
       setDismissedCacheBanner(false);
-      setLocation({
+      const resolvedLoc: LocationInfo = {
         ...loc,
         elevation: data.forecast.elevation,
         timezone: data.forecast.timezone,
-      });
+      };
+      setLocation(resolvedLoc);
+      saveLastLocation(resolvedLoc);
       lastFetchedMsRef.current = Date.now();
       setSecondsToRefresh(AUTO_REFRESH_SECONDS);
     } catch (err) {
@@ -230,11 +241,27 @@ export function App() {
     }
   }, []);
 
-  // Carga inicial automática
+  // Carga inicial ultra-rápida (Stale-While-Revalidate): abre al instante con caché y sincroniza en silencio
   useEffect(() => {
     let active = true;
     (async () => {
       try {
+        if (initialSnap.lastLoc) {
+          // 1. Refresca de inmediato la última zona conocida sin esperar al GPS
+          await loadWeatherForLocation(initialSnap.lastLoc);
+          if (!active) return;
+          // 2. En segundo plano revisa si el GPS pasivo se movió >= 2 km
+          const movedLoc = await refreshAutoGpsLocation(initialSnap.lastLoc);
+          if (!active) return;
+          if (
+            movedLoc.latitude !== initialSnap.lastLoc.latitude ||
+            movedLoc.longitude !== initialSnap.lastLoc.longitude
+          ) {
+            await loadWeatherForLocation(movedLoc);
+          }
+          return;
+        }
+
         const detected = await detectUserLocation(false);
         if (!active) return;
         await loadWeatherForLocation(detected);
@@ -249,7 +276,7 @@ export function App() {
       active = false;
       abortRef.current?.abort();
     };
-  }, [loadWeatherForLocation]);
+  }, [initialSnap.lastLoc, loadWeatherForLocation]);
 
   const refreshWithSmartGps = useCallback(
     async (baseLoc: LocationInfo) => {
@@ -768,7 +795,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.0.4 · Carga atómica OTA + Panel Cristal Glass + WorkManager.
+                      AtmósferaPro v2.0.5 · Arranque instantáneo + Carga atómica OTA + WorkManager.
                     </div>
                   </section>
                 </>

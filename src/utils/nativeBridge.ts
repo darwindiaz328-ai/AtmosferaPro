@@ -87,6 +87,7 @@ export async function triggerHaptic(style: 'light' | 'medium' = 'light'): Promis
 export interface GpsReadOptions {
   highAccuracy?: boolean;
   maximumAgeMs?: number;
+  timeoutMs?: number;
 }
 
 export async function getNativeGpsCoordinates(
@@ -94,6 +95,7 @@ export async function getNativeGpsCoordinates(
 ): Promise<{ latitude: number; longitude: number }> {
   const highAccuracy = options.highAccuracy ?? true;
   const maximumAgeMs = options.maximumAgeMs ?? 120000;
+  const timeoutMs = options.timeoutMs ?? 8000;
 
   if (isNativeApp()) {
     const perms = await Geolocation.checkPermissions();
@@ -105,7 +107,7 @@ export async function getNativeGpsCoordinates(
     }
     const pos = await Geolocation.getCurrentPosition({
       enableHighAccuracy: highAccuracy,
-      timeout: 8000,
+      timeout: timeoutMs,
       maximumAge: maximumAgeMs,
     });
     return {
@@ -129,7 +131,7 @@ export async function getNativeGpsCoordinates(
       (err) => reject(err),
       {
         enableHighAccuracy: highAccuracy,
-        timeout: 6500,
+        timeout: timeoutMs,
         maximumAge: maximumAgeMs,
       }
     );

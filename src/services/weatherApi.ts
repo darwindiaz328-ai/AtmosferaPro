@@ -10,6 +10,7 @@ import { getNativeGpsCoordinates } from '../utils/nativeBridge';
 
 const CACHE_PREFIX = 'meteo_cache_';
 const SAVED_LOCATIONS_KEY = 'meteo_saved_locations_v1';
+const LAST_LOCATION_KEY = 'meteo_last_location_v1';
 
 interface BigDataCloudResponse {
   city?: string;
@@ -68,7 +69,7 @@ export async function reverseGeocode(lat: number, lon: number): Promise<Location
   try {
     const data = await fetchJsonWithTimeout<BigDataCloudResponse>(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=es`,
-      6000
+      3500
     );
     const cityName = data.city || data.locality || data.principalSubdivision || 'Ubicación GPS';
     return {
@@ -91,9 +92,13 @@ export async function reverseGeocode(lat: number, lon: number): Promise<Location
 }
 
 export async function detectUserLocation(forceGpsOnly = false): Promise<LocationInfo> {
-  // 1. Intentar GPS nativo del teléfono o del navegador
+  // 1. Intentar GPS nativo (en arranque automático usa lectura rápida/caché para no bloquear)
   try {
-    const coords = await getNativeGpsCoordinates();
+    const coords = await getNativeGpsCoordinates(
+      forceGpsOnly
+        ? { highAccuracy: true, maximumAgeMs: 60000, timeoutMs: 8000 }
+        : { highAccuracy: false, maximumAgeMs: 300000, timeoutMs: 2500 }
+    );
     return await reverseGeocode(coords.latitude, coords.longitude);
   } catch (err) {
     if (forceGpsOnly) {
@@ -103,7 +108,7 @@ export async function detectUserLocation(forceGpsOnly = false): Promise<Location
 
   // 2. Fallback por IP
   try {
-    const ipData = await fetchJsonWithTimeout<GeoJsResponse>('https://get.geojs.io/v1/ip/geo.json', 5500);
+    const ipData = await fetchJsonWithTimeout<GeoJsResponse>('https://get.geojs.io/v1/ip/geo.json', 3500);
     const lat = Number(ipData.latitude);
     const lon = Number(ipData.longitude);
     if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
@@ -217,10 +222,10 @@ export async function fetchFullWeather(
   const rainViewerUrl = 'https://api.rainviewer.com/public/weather-maps.json';
 
   const [forecastRes, aqRes, multiRes, rvRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<OpenMeteoForecastResponse>(forecastUrl, 12000, signal),
-    fetchJsonWithTimeout<AirQualityResponse>(airQualityUrl, 9000, signal),
-    fetchJsonWithTimeout<MultiModelResponse>(multiModelUrl, 10000, signal),
-    fetchJsonWithTimeout<RainViewerResponse>(rainViewerUrl, 8000, signal),
+    fetchJsonWithTimeout<OpenMeteoForecastResponse>(forecastUrl, 7500, signal),
+    fetchJsonWithTimeout<AirQualityResponse>(airQualityUrl, 4500, signal),
+    fetchJsonWithTimeout<MultiModelResponse>(multiModelUrl, 4500, signal),
+    fetchJsonWithTimeout<RainViewerResponse>(rainViewerUrl, 4500, signal),
   ]);
 
   if (signal?.aborted) {
@@ -275,5 +280,47 @@ export function saveLocationsList(locations: LocationInfo[]): void {
     localStorage.setItem(SAVED_LOCATIONS_KEY, JSON.stringify(locations));
   } catch {
     // Ignorar error de almacenamiento
+  }
+}
+
+export function loadLastLocation(): LocationInfo | null {
+  try {
+    const raw = localStorage.getItem(LAST_LOCATION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LocationInfo;
+    if (
+      parsed &&
+      typeof parsed.name === 'string' &&
+      Number.isFinite(parsed.latitude) &&
+      Number.isFinite(parsed.longitude)
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastLocation(location: LocationInfo): void {
+  try {
+    localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location));
+  } catch {
+    // Ignorar error de almacenamiento
+  }
+}
+
+export function loadCachedWeather(location: LocationInfo | null): WeatherDataBundle | null {
+  if (!location) return null;
+  try {
+    const raw = localStorage.getItem(getCacheKey(location.latitude, location.longitude));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as WeatherDataBundle;
+    if (!cached?.forecast?.current || !cached?.forecast?.hourly || !cached?.forecast?.daily) {
+      return null;
+    }
+    return cached;
+  } catch {
+    return null;
   }
 }
