@@ -43,6 +43,7 @@ interface WeatherWidgetPluginBridge {
   getNativeSettings(): Promise<NativeAlertSettings>;
   setAlertsEnabled(opts: { enabled: boolean }): Promise<{ alertsEnabled: boolean; notificationsGranted: boolean }>;
   sendTestAlert(): Promise<{ sent: boolean }>;
+  clearNotifications(): Promise<{ cleared: boolean }>;
   pinWidget(): Promise<{ supported: boolean; requested: boolean }>;
 }
 
@@ -200,6 +201,15 @@ export async function triggerTestNativeAlert(): Promise<boolean> {
     return Boolean(res?.sent);
   } catch {
     return false;
+  }
+}
+
+export async function clearNativeNotifications(): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await WeatherWidget.clearNotifications();
+  } catch {
+    // Silencioso en versiones previas de APK sin este método
   }
 }
 

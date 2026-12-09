@@ -22,6 +22,7 @@ import {
   getWmoInfo,
 } from './utils/meteoPhysics';
 import {
+  clearNativeNotifications,
   getNativeAlertSettings,
   initNativeShell,
   isNativeApp,
@@ -46,6 +47,29 @@ const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'
 
 const AUTO_REFRESH_SECONDS = 600;
 const UNITS_STORAGE_KEY = 'meteo_units_v1';
+const DISMISSED_ALERTS_KEY = 'meteo_dismissed_alerts_v1';
+const DISMISS_TTL_MS = 3 * 60 * 60 * 1000;
+
+function loadDismissedAlerts(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_ALERTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, number>;
+    const now = Date.now();
+    const cleaned: Record<string, number> = {};
+    for (const [k, exp] of Object.entries(parsed)) {
+      if (typeof exp === 'number' && exp > now) {
+        cleaned[k] = exp;
+      }
+    }
+    if (Object.keys(cleaned).length !== Object.keys(parsed).length) {
+      localStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
 
 function loadSavedUnits(): UnitSystem {
   try {
@@ -87,6 +111,8 @@ export function App() {
   const [sensorDetailOpen, setSensorDetailOpen] = useState<boolean>(false);
   const [closeSensorSignal, setCloseSensorSignal] = useState<number>(0);
   const [nativeAlertsEnabled, setNativeAlertsEnabled] = useState<boolean>(true);
+  const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, number>>(() => loadDismissedAlerts());
+  const [dismissedCacheBanner, setDismissedCacheBanner] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<DeferredInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState<boolean>(false);
   const [pullDistance, setPullDistance] = useState<number>(0);
@@ -118,6 +144,12 @@ export function App() {
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    if (!noticeMsg) return;
+    const t = window.setTimeout(() => setNoticeMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [noticeMsg]);
 
   useEffect(() => {
     try {
@@ -176,6 +208,7 @@ export function App() {
       const data = await fetchFullWeather(loc, controller.signal);
       if (controller.signal.aborted) return;
       setBundle(data);
+      setDismissedCacheBanner(false);
       setLocation({
         ...loc,
         elevation: data.forecast.elevation,
@@ -342,6 +375,37 @@ export function App() {
     if (!bundle || !trend) return [];
     return evaluateWeatherAlerts(bundle, trend);
   }, [bundle, trend]);
+
+  const visibleAlerts = useMemo(() => {
+    if (!location || alerts.length === 0) return alerts;
+    const now = Date.now();
+    return alerts.filter((a) => {
+      const exp = dismissedAlerts[`${location.name}:${a.id}`];
+      return !exp || exp <= now;
+    });
+  }, [alerts, location, dismissedAlerts]);
+
+  const handleDismissAlert = useCallback(
+    (alertId: string) => {
+      if (!location) return;
+      const now = Date.now();
+      setDismissedAlerts((prev) => {
+        const next: Record<string, number> = {};
+        for (const [k, exp] of Object.entries(prev)) {
+          if (exp > now) next[k] = exp;
+        }
+        next[`${location.name}:${alertId}`] = now + DISMISS_TTL_MS;
+        try {
+          localStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(next));
+        } catch {
+          // Ignorar error de almacenamiento
+        }
+        return next;
+      });
+      clearNativeNotifications();
+    },
+    [location]
+  );
 
   const diagnosis = useMemo(() => {
     if (!bundle || !trend || !consensus) return '';
@@ -526,7 +590,12 @@ export function App() {
             <main className="dashboard-main tab-transition" key={activeTab}>
               {activeTab === 'now' && (
                 <>
-                  <AlertBanner alerts={alerts} fromCache={bundle.fromCache} />
+                  <AlertBanner
+                    alerts={visibleAlerts}
+                    fromCache={Boolean(bundle.fromCache) && !dismissedCacheBanner}
+                    onDismissAlert={handleDismissAlert}
+                    onDismissCache={() => setDismissedCacheBanner(true)}
+                  />
                   <HeroCurrentWeather
                     location={location}
                     bundle={bundle}
@@ -704,7 +773,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.0 · WorkManager + Alertas nativas + Modo Offline · OTA activa.
+                      AtmósferaPro v2.0.1 · WorkManager + Alertas descartables + Modo Offline · OTA activa.
                     </div>
                   </section>
                 </>
@@ -717,7 +786,7 @@ export function App() {
       <MobileBottomNav
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
-        alertCount={alerts.length}
+        alertCount={visibleAlerts.length}
       />
 
       {searchModalOpen && (

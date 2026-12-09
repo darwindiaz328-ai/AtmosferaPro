@@ -125,6 +125,13 @@ public class WeatherAlertNotifier {
         );
     }
 
+    public static void clearAll(Context context) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancelAll();
+        }
+    }
+
     private static void dispatchNotification(Context context, int id, String title, String body) {
         ensureChannel(context);
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -142,6 +149,8 @@ public class WeatherAlertNotifier {
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOngoing(false)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .setContentIntent(contentIntent);
 

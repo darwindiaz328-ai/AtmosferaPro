@@ -527,6 +527,36 @@ button {
   font-size: 0.94rem;
 }
 
+.alert-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.alert-dismiss-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.alert-dismiss-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.alert-dismiss-btn:active {
+  transform: scale(0.92);
+}
+
 .alert-badge {
   font-size: 0.76rem;
   padding: 2px 8px;

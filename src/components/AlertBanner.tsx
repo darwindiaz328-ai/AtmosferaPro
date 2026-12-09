@@ -1,14 +1,22 @@
 import React from 'react';
-import { AlertTriangle, Info, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Info, ShieldAlert, X } from 'lucide-react';
 import type { WeatherAlert } from '../types/weather';
+import { triggerHaptic } from '../utils/nativeBridge';
 
 interface AlertBannerProps {
   alerts: WeatherAlert[];
   fromCache?: boolean;
+  onDismissAlert: (alertId: string) => void;
+  onDismissCache?: () => void;
 }
 
-export const AlertBanner: React.FC<AlertBannerProps> = ({ alerts, fromCache }) => {
-  // Cero ruido visual cuando todo está estable: solo aparece si hay alerta o caché offline
+export const AlertBanner: React.FC<AlertBannerProps> = ({
+  alerts,
+  fromCache,
+  onDismissAlert,
+  onDismissCache,
+}) => {
+  // Cero ruido visual cuando todo está estable o descartado
   if (alerts.length === 0 && !fromCache) {
     return null;
   }
@@ -21,7 +29,22 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alerts, fromCache }) =
           <div className="alert-body">
             <div className="alert-head">
               <span className="alert-title">Modo respaldo offline</span>
-              <span className="alert-badge mono">CACHÉ</span>
+              <div className="alert-head-right">
+                <span className="alert-badge mono">CACHÉ</span>
+                {onDismissCache && (
+                  <button
+                    type="button"
+                    className="alert-dismiss-btn"
+                    aria-label="Descartar aviso de caché"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onDismissCache();
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
             </div>
             <p className="alert-detail">Mostrando última lectura guardada sin conexión.</p>
           </div>
@@ -41,7 +64,20 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({ alerts, fromCache }) =
             <div className="alert-body">
               <div className="alert-head">
                 <span className="alert-title">{alert.title}</span>
-                <span className="alert-badge mono">{alert.metricValue}</span>
+                <div className="alert-head-right">
+                  <span className="alert-badge mono">{alert.metricValue}</span>
+                  <button
+                    type="button"
+                    className="alert-dismiss-btn"
+                    aria-label={`Descartar alerta ${alert.title}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onDismissAlert(alert.id);
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               </div>
               <p className="alert-detail">{alert.detail}</p>
             </div>

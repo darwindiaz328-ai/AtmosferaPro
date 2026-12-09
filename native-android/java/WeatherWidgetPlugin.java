@@ -175,6 +175,14 @@ public class WeatherWidgetPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void clearNotifications(PluginCall call) {
+        WeatherAlertNotifier.clearAll(getContext());
+        JSObject ret = new JSObject();
+        ret.put("cleared", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void pinWidget(PluginCall call) {
         Context ctx = getContext();
         JSObject ret = new JSObject();
