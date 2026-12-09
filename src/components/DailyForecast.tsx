@@ -21,9 +21,11 @@ interface DailyForecastProps {
 export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units }) => {
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const { daily } = forecast;
-
-  const globalMin = Math.min(...daily.temperature_2m_min);
-  const globalMax = Math.max(...daily.temperature_2m_max);
+  const times = Array.isArray(daily?.time) ? daily.time : [];
+  const validMins = (daily?.temperature_2m_min ?? []).filter((v): v is number => Number.isFinite(v));
+  const validMaxs = (daily?.temperature_2m_max ?? []).filter((v): v is number => Number.isFinite(v));
+  const globalMin = validMins.length > 0 ? Math.min(...validMins) : 0;
+  const globalMax = validMaxs.length > 0 ? Math.max(...validMaxs) : 30;
   const totalSpan = Math.max(1, globalMax - globalMin);
 
   return (
@@ -39,16 +41,24 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
       </div>
 
       <div className="daily-list daily-list-compact">
-        {daily.time.map((dateStr, idx) => {
-          const tMin = daily.temperature_2m_min[idx];
-          const tMax = daily.temperature_2m_max[idx];
-          const leftPct = ((tMin - globalMin) / totalSpan) * 100;
-          const widthPct = Math.max(8, ((tMax - tMin) / totalSpan) * 100);
-          const code = daily.weather_code[idx];
+        {times.map((dateStr, idx) => {
+          const tMin = Number.isFinite(daily.temperature_2m_min?.[idx]) ? daily.temperature_2m_min[idx] : globalMin;
+          const tMax = Number.isFinite(daily.temperature_2m_max?.[idx]) ? daily.temperature_2m_max[idx] : globalMax;
+          const leftPct = Math.max(0, Math.min(92, ((tMin - globalMin) / totalSpan) * 100));
+          const widthPct = Math.max(8, Math.min(100 - leftPct, ((tMax - tMin) / totalSpan) * 100));
+          const code = daily.weather_code?.[idx] ?? 0;
           const wmo = getWmoInfo(code);
-          const pop = Math.round(daily.precipitation_probability_max[idx] ?? 0);
-          const precip = daily.precipitation_sum[idx] ?? 0;
+          const pop = Math.round(daily.precipitation_probability_max?.[idx] ?? 0);
+          const precip = daily.precipitation_sum?.[idx] ?? 0;
           const isOpen = expandedIdx === idx;
+          const appMin = daily.apparent_temperature_min?.[idx] ?? tMin;
+          const appMax = daily.apparent_temperature_max?.[idx] ?? tMax;
+          const windMax = daily.wind_speed_10m_max?.[idx] ?? 0;
+          const gustMax = daily.wind_gusts_10m_max?.[idx] ?? windMax;
+          const windDom = daily.wind_direction_10m_dominant?.[idx] ?? 0;
+          const uvMax = daily.uv_index_max?.[idx] ?? 0;
+          const sunrise = daily.sunrise?.[idx];
+          const sunset = daily.sunset?.[idx];
 
           return (
             <div key={dateStr} className={`daily-item daily-item-luxury ${isOpen ? 'expanded' : ''}`}>
@@ -95,19 +105,17 @@ export const DailyForecast: React.FC<DailyForecastProps> = ({ forecast, units })
                   </p>
                   <div className="daily-detail-grid mono">
                     <span>
-                      ST: {formatTemp(daily.apparent_temperature_min[idx], units, 0)} /{' '}
-                      {formatTemp(daily.apparent_temperature_max[idx], units, 0)}
+                      ST: {formatTemp(appMin, units, 0)} / {formatTemp(appMax, units, 0)}
                     </span>
                     <span>
-                      <Wind size={12} /> {formatSpeed(daily.wind_speed_10m_max[idx], units)} (Racha{' '}
-                      {formatSpeed(daily.wind_gusts_10m_max[idx], units)},{' '}
-                      {getCardinalDirection(daily.wind_direction_10m_dominant[idx])})
+                      <Wind size={12} /> {formatSpeed(windMax, units)} (Racha{' '}
+                      {formatSpeed(gustMax, units)}, {getCardinalDirection(windDom)})
                     </span>
                     <span>
-                      <Sun size={12} /> UV {(daily.uv_index_max[idx] ?? 0).toFixed(1)}
+                      <Sun size={12} /> UV {uvMax.toFixed(1)}
                     </span>
                     <span>
-                      ☀ {formatLocalTime(daily.sunrise[idx])} → {formatLocalTime(daily.sunset[idx])}
+                      ☀ {sunrise ? formatLocalTime(sunrise) : '—'} → {sunset ? formatLocalTime(sunset) : '—'}
                     </span>
                   </div>
                 </div>

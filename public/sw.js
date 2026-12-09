@@ -1,11 +1,13 @@
-const CACHE_NAME = 'atmosferapro-shell-v2.0.3';
+const CACHE_NAME = 'atmosferapro-shell-v2.0.4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['./', './offline.html', './manifest.webmanifest', './icon-192.png', './icon-512.png']).catch(() => undefined)
+        cache
+          .addAll(['./', './offline.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'])
+          .catch(() => undefined)
       )
   );
   self.skipWaiting();
@@ -34,11 +36,15 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request, { cache: 'no-cache' })
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./', copy)).catch(() => undefined);
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./', copy)).catch(() => undefined);
+          }
           return response;
         })
-        .catch(() => caches.match('./'))
+        .catch(() =>
+          caches.match('./').then((cached) => cached || caches.match('./offline.html'))
+        )
     );
     return;
   }
@@ -46,12 +52,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(() =>
+        caches.match(request).then((cached) => cached || new Response('', { status: 503 }))
+      )
   );
 });

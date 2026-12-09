@@ -78,7 +78,9 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
               <td>Temp. actual</td>
               {consensus.models.map((m) => (
                 <td key={m.id}>
-                  <strong>{m.available ? formatTemp(m.currentTempC, units, 1) : '—'}</strong>
+                  <strong>
+                    {m.available && m.currentTempC != null ? formatTemp(m.currentTempC, units, 1) : '—'}
+                  </strong>
                 </td>
               ))}
             </tr>
@@ -86,7 +88,7 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
               <td>Máx. 24h</td>
               {consensus.models.map((m) => (
                 <td key={m.id}>
-                  {m.available ? formatTemp(m.maxTemp24hC, units, 1) : '—'}
+                  {m.available && m.maxTemp24hC != null ? formatTemp(m.maxTemp24hC, units, 1) : '—'}
                 </td>
               ))}
             </tr>
@@ -94,7 +96,7 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
               <td>Lluvia 24h</td>
               {consensus.models.map((m) => (
                 <td key={m.id}>
-                  {m.available ? formatPrecip(m.rain24hMm, units) : '—'}
+                  {m.available && m.rain24hMm != null ? formatPrecip(m.rain24hMm, units) : '—'}
                 </td>
               ))}
             </tr>
@@ -102,7 +104,7 @@ export const ModelComparisonPanel: React.FC<ModelComparisonPanelProps> = ({ cons
               <td>Viento 10m</td>
               {consensus.models.map((m) => (
                 <td key={m.id}>
-                  {m.available ? formatSpeed(m.currentWindKmh, units, 0) : '—'}
+                  {m.available && m.currentWindKmh != null ? formatSpeed(m.currentWindKmh, units, 0) : '—'}
                 </td>
               ))}
             </tr>

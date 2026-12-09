@@ -62,9 +62,11 @@ export const RadarMap: React.FC<RadarMapProps> = ({
 
   useEffect(() => {
     if (!containerRef.current) return;
+    const lat = Number.isFinite(location.latitude) ? location.latitude : 10.4806;
+    const lon = Number.isFinite(location.longitude) ? location.longitude : -66.9036;
 
     const map = L.map(containerRef.current, {
-      center: [location.latitude, location.longitude],
+      center: [lat, lon],
       zoom: 7,
       zoomControl: false,
       attributionControl: true,
@@ -76,7 +78,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       maxZoom: 18,
     }).addTo(map);
 
-    const marker = L.circleMarker([location.latitude, location.longitude], {
+    const marker = L.circleMarker([lat, lon], {
       radius: 7,
       color: '#38bdf8',
       weight: 2.5,
@@ -90,12 +92,19 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     baseLayerRef.current = baseLayer;
     markerRef.current = marker;
 
-    const resizeTimer = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 150);
+    const resizeTimer1 = window.setTimeout(() => map.invalidateSize(), 150);
+    const resizeTimer2 = window.setTimeout(() => map.invalidateSize(), 450);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => map.invalidateSize());
+      ro.observe(containerRef.current);
+    }
 
     return () => {
-      window.clearTimeout(resizeTimer);
+      window.clearTimeout(resizeTimer1);
+      window.clearTimeout(resizeTimer2);
+      ro?.disconnect();
       radarLayerRef.current = null;
       baseLayerRef.current = null;
       markerRef.current = null;
@@ -168,12 +177,15 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   }, [playing, frames.length]);
 
   const activeFrame = frames[frameIndex];
-  const frameTimeLabel = activeFrame
-    ? new Intl.DateTimeFormat('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(activeFrame.time * 1000))
-    : '—';
+  const frameTimeLabel =
+    activeFrame && Number.isFinite(activeFrame.time)
+      ? new Intl.DateTimeFormat('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date(activeFrame.time * 1000))
+      : frames.length === 0
+      ? 'Sin señal'
+      : '—';
 
   return (
     <section className="radar-fullscreen-card glass-panel">

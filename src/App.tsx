@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bell, BellOff, Bookmark, Download, LayoutGrid, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import type { LocationInfo, UnitSystem, WeatherDataBundle } from './types/weather';
 import {
@@ -39,11 +39,11 @@ import { HeroCurrentWeather } from './components/HeroCurrentWeather';
 import { HourlyForecastChart } from './components/HourlyForecastChart';
 import { AtmosphericMetricsGrid } from './components/AtmosphericMetricsGrid';
 import { MobileBottomNav, type AppTab } from './components/MobileBottomNav';
-
-const RadarMap = lazy(() => import('./components/RadarMap'));
-const DailyForecast = lazy(() => import('./components/DailyForecast'));
-const ModelComparisonPanel = lazy(() => import('./components/ModelComparisonPanel'));
-const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'));
+import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
+import { RadarMap } from './components/RadarMap';
+import { DailyForecast } from './components/DailyForecast';
+import { ModelComparisonPanel } from './components/ModelComparisonPanel';
+import { LocationSearchModal } from './components/LocationSearchModal';
 
 const AUTO_REFRESH_SECONDS = 600;
 const UNITS_STORAGE_KEY = 'meteo_units_v1';
@@ -487,13 +487,6 @@ export function App() {
     );
   };
 
-  const lazyFallback = (
-    <div className="loading-stage glass-panel loading-compact">
-      <Loader2 size={24} className="spin text-sky" />
-      <span>Cargando módulo…</span>
-    </div>
-  );
-
   return (
     <div
       className="app-shell"
@@ -615,33 +608,35 @@ export function App() {
               )}
 
               {activeTab === 'radar' && (
-                <Suspense fallback={lazyFallback}>
+                <ModuleErrorBoundary moduleName="Radar">
                   <RadarMap location={location} rainViewer={bundle.rainViewer} expanded />
-                </Suspense>
+                </ModuleErrorBoundary>
               )}
 
               {activeTab === 'sensors' && (
-                <AtmosphericMetricsGrid
-                  forecast={bundle.forecast}
-                  airQuality={bundle.airQuality}
-                  trend={trend}
-                  units={units}
-                  onDetailOpenChange={setSensorDetailOpen}
-                  closeDetailSignal={closeSensorSignal}
-                />
+                <ModuleErrorBoundary moduleName="Sensores">
+                  <AtmosphericMetricsGrid
+                    forecast={bundle.forecast}
+                    airQuality={bundle.airQuality}
+                    trend={trend}
+                    units={units}
+                    onDetailOpenChange={setSensorDetailOpen}
+                    closeDetailSignal={closeSensorSignal}
+                  />
+                </ModuleErrorBoundary>
               )}
 
               {activeTab === 'daily' && (
-                <Suspense fallback={lazyFallback}>
+                <ModuleErrorBoundary moduleName="10 Días">
                   <DailyForecast forecast={bundle.forecast} units={units} />
-                </Suspense>
+                </ModuleErrorBoundary>
               )}
 
               {activeTab === 'models' && (
                 <>
-                  <Suspense fallback={lazyFallback}>
+                  <ModuleErrorBoundary moduleName="Modelos">
                     <ModelComparisonPanel consensus={consensus} units={units} />
-                  </Suspense>
+                  </ModuleErrorBoundary>
 
                   <section className="panel-card panel-compact glass-panel">
                     <div className="panel-header panel-header-tight">
@@ -773,7 +768,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.0.3 · Panel Cristal Glass + Widget Glass + WorkManager · OTA activa.
+                      AtmósferaPro v2.0.4 · Carga atómica OTA + Panel Cristal Glass + WorkManager.
                     </div>
                   </section>
                 </>
@@ -790,21 +785,19 @@ export function App() {
       />
 
       {searchModalOpen && (
-        <Suspense fallback={null}>
-          <LocationSearchModal
-            open={searchModalOpen}
-            currentLocation={location}
-            savedLocations={savedLocations}
-            onClose={() => setSearchModalOpen(false)}
-            onSelectLocation={(loc) => {
-              setNoticeMsg(null);
-              loadWeatherForLocation(loc);
-            }}
-            onDetectGps={handleDetectGps}
-            onToggleSaveLocation={handleToggleSaveLocation}
-            onRemoveSavedLocation={handleRemoveSavedLocation}
-          />
-        </Suspense>
+        <LocationSearchModal
+          open={searchModalOpen}
+          currentLocation={location}
+          savedLocations={savedLocations}
+          onClose={() => setSearchModalOpen(false)}
+          onSelectLocation={(loc) => {
+            setNoticeMsg(null);
+            loadWeatherForLocation(loc);
+          }}
+          onDetectGps={handleDetectGps}
+          onToggleSaveLocation={handleToggleSaveLocation}
+          onRemoveSavedLocation={handleRemoveSavedLocation}
+        />
       )}
     </div>
   );
