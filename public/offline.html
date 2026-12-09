@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#060d1a" />
+  <title>AtmósferaPro · Modo Offline</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #060d1a;
+      --bg-1: #0b1629;
+      --glass: rgba(15, 29, 52, 0.78);
+      --border: rgba(125, 211, 252, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --amber: #fbbf24;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.16), transparent 45%),
+                  radial-gradient(circle at 85% 90%, rgba(14, 165, 233, 0.12), transparent 45%),
+                  linear-gradient(165deg, var(--bg-0), var(--bg-1));
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 20px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 22px 60px rgba(2, 6, 23, 0.65);
+    }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .badge-offline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .sync-time {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .city {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .hero-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 0 12px;
+    }
+    .temp-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      line-height: 1;
+    }
+    .temp {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .unit {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--sky);
+      margin-top: 6px;
+    }
+    .cond-box {
+      text-align: right;
+    }
+    .cond {
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .feels {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .extremes {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: rgba(8, 17, 34, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+    .kpi-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--sky);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .empty-state {
+      padding: 14px 0 18px;
+      color: #cbd5e1;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .empty-state h1 {
+      font-size: 20px;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #031525;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.32);
+    }
+    .btn:active { transform: scale(0.99); }
+    .hint {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top-row">
+      <span class="badge-offline"><span class="dot"></span> MODO OFFLINE · ÚLTIMA LECTURA</span>
+      <span id="sync-time" class="sync-time">Sin conexión</span>
+    </div>
+
+    <section id="cached-view" class="hidden">
+      <div id="city" class="city">AtmósferaPro</div>
+      <div class="hero-row">
+        <div class="temp-wrap">
+          <span id="temp" class="temp">--</span>
+          <span id="unit" class="unit">°C</span>
+        </div>
+        <div class="cond-box">
+          <div id="condition" class="cond">—</div>
+          <div id="feels" class="feels"></div>
+        </div>
+      </div>
+      <div class="extremes">
+        <span id="max-temp" class="pill">↑ Máx --</span>
+        <span id="min-temp" class="pill">↓ Mín --</span>
+        <span id="conf" class="pill">Confianza --%</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-lbl">HUMEDAD</div>
+          <div id="hum-val" class="kpi-val">--%</div>
+          <div id="clouds-sub" class="kpi-sub">Nubes --%</div>
+        </div>
+        <div class="kpi">
+          <div id="wind-lbl" class="kpi-lbl">VIENTO</div>
+          <div id="wind-val" class="kpi-val">--</div>
+          <div id="wind-gust" class="kpi-sub">Racha --</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl" style="color:#fbbf24">PRESIÓN</div>
+          <div id="pres-val" class="kpi-val">--</div>
+          <div id="pres-sub" class="kpi-sub">Estable</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="empty-view" class="empty-state">
+      <h1>Sin conexión a internet</h1>
+      <p>No se encontraron datos meteorológicos en caché todavía. Conéctate a Wi-Fi o datos móviles para realizar la primera sincronización.</p>
+    </section>
+
+    <button id="retry-btn" type="button" class="btn">Reintentar conexión</button>
+    <p id="net-status" class="hint">AtmósferaPro v2.0 · Se reconectará automáticamente al volver la señal.</p>
+  </main>
+
+  <script>
+    (function () {
+      var LIVE_URL = 'https://darwindiaz328-ai.github.io/AtmosferaPro/';
+
+      function goOnline() {
+        var status = document.getElementById('net-status');
+        if (status) status.textContent = 'Señal detectada. Reconectando…';
+        window.location.replace(LIVE_URL);
+      }
+
+      document.getElementById('retry-btn').addEventListener('click', goOnline);
+      window.addEventListener('online', goOnline);
+
+      async function loadNativeCache() {
+        try {
+          var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WeatherWidget;
+          if (!plugin || typeof plugin.getCachedWeather !== 'function') return;
+          var data = await plugin.getCachedWeather();
+          if (!data || !data.temp || data.temp === '--') return;
+
+          document.getElementById('city').textContent = data.city || 'AtmósferaPro';
+          document.getElementById('temp').textContent = data.temp;
+          document.getElementById('unit').textContent = data.unit || '°C';
+          document.getElementById('condition').textContent = data.condition || 'Último estado guardado';
+          document.getElementById('feels').textContent = data.feelsLike || '';
+          document.getElementById('max-temp').textContent = data.maxTemp || '↑ Máx --';
+          document.getElementById('min-temp').textContent = data.minTemp || '↓ Mín --';
+          document.getElementById('conf').textContent = 'Confianza ' + (data.confidence || '85%');
+          document.getElementById('hum-val').textContent = data.humidity || '--%';
+          document.getElementById('clouds-sub').textContent = data.clouds || 'Nubes --%';
+          document.getElementById('wind-lbl').textContent = data.windDir || 'VIENTO';
+          document.getElementById('wind-val').textContent = data.windSpeed || '--';
+          document.getElementById('wind-gust').textContent = data.windGust || '';
+          document.getElementById('pres-val').textContent = data.pressure || '--';
+          document.getElementById('pres-sub').textContent = data.pressureTrend || 'Estable';
+          document.getElementById('sync-time').textContent = data.updatedAt ? ('Sync ' + data.updatedAt) : 'Caché local';
+
+          document.getElementById('cached-view').classList.remove('hidden');
+          document.getElementById('empty-view').classList.add('hidden');
+        } catch (e) {
+          // Mantiene empty-view si falla lectura nativa
+        }
+      }
+
+      loadNativeCache();
+    })();
+  </script>
+</body>
+</html>

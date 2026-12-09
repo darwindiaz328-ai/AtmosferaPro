@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   ChevronRight,
@@ -40,6 +40,8 @@ interface AtmosphericMetricsGridProps {
   airQuality: AirQualityResponse | null;
   trend: BarometricTrend;
   units: UnitSystem;
+  onDetailOpenChange?: (open: boolean) => void;
+  closeDetailSignal?: number;
 }
 
 type SensorKey = 'wind' | 'barometer' | 'humidity' | 'aqi' | 'clouds' | 'cape' | 'uv' | 'astro';
@@ -49,8 +51,20 @@ export const AtmosphericMetricsGrid: React.FC<AtmosphericMetricsGridProps> = ({
   airQuality,
   trend,
   units,
+  onDetailOpenChange,
+  closeDetailSignal,
 }) => {
   const [selectedSensor, setSelectedSensor] = useState<SensorKey | null>(null);
+
+  useEffect(() => {
+    onDetailOpenChange?.(selectedSensor !== null);
+  }, [selectedSensor, onDetailOpenChange]);
+
+  useEffect(() => {
+    if (closeDetailSignal && closeDetailSignal > 0) {
+      setSelectedSensor(null);
+    }
+  }, [closeDetailSignal]);
 
   const { current, hourly, daily } = forecast;
   const idx = findCurrentHourIndex(hourly.time, current.time);

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bookmark, Download, LayoutGrid, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, Bell, BellOff, Bookmark, Download, LayoutGrid, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import type { LocationInfo, UnitSystem, WeatherDataBundle } from './types/weather';
 import {
   detectUserLocation,
@@ -22,11 +22,15 @@ import {
   getWmoInfo,
 } from './utils/meteoPhysics';
 import {
+  getNativeAlertSettings,
   initNativeShell,
   isNativeApp,
   pinNativeWeatherWidget,
+  registerAndroidBackButton,
   syncNativeWeatherWidget,
+  toggleNativeAlerts,
   triggerHaptic,
+  triggerTestNativeAlert,
 } from './utils/nativeBridge';
 import { TopBar } from './components/TopBar';
 import { AlertBanner } from './components/AlertBanner';
@@ -41,6 +45,17 @@ const ModelComparisonPanel = lazy(() => import('./components/ModelComparisonPane
 const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'));
 
 const AUTO_REFRESH_SECONDS = 600;
+const UNITS_STORAGE_KEY = 'meteo_units_v1';
+
+function loadSavedUnits(): UnitSystem {
+  try {
+    const raw = localStorage.getItem(UNITS_STORAGE_KEY);
+    if (raw === 'metric' || raw === 'imperial' || raw === 'aviation') return raw;
+  } catch {
+    // Ignorar error de almacenamiento
+  }
+  return 'metric';
+}
 
 interface DeferredInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -62,13 +77,16 @@ export function App() {
   const [location, setLocation] = useState<LocationInfo | null>(null);
   const [savedLocations, setSavedLocations] = useState<LocationInfo[]>(() => loadSavedLocations());
   const [bundle, setBundle] = useState<WeatherDataBundle | null>(null);
-  const [units, setUnits] = useState<UnitSystem>('metric');
+  const [units, setUnits] = useState<UnitSystem>(() => loadSavedUnits());
   const [activeTab, setActiveTab] = useState<AppTab>('now');
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [secondsToRefresh, setSecondsToRefresh] = useState<number>(AUTO_REFRESH_SECONDS);
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
+  const [sensorDetailOpen, setSensorDetailOpen] = useState<boolean>(false);
+  const [closeSensorSignal, setCloseSensorSignal] = useState<number>(0);
+  const [nativeAlertsEnabled, setNativeAlertsEnabled] = useState<boolean>(true);
   const [installPrompt, setInstallPrompt] = useState<DeferredInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState<boolean>(false);
   const [pullDistance, setPullDistance] = useState<number>(0);
@@ -76,9 +94,13 @@ export function App() {
   const abortRef = useRef<AbortController | null>(null);
   const lastFetchedMsRef = useRef<number>(0);
   const pullStartYRef = useRef<number | null>(null);
+  const lastBackPressMsRef = useRef<number>(0);
 
   useEffect(() => {
     initNativeShell();
+    getNativeAlertSettings().then((s) => {
+      if (s) setNativeAlertsEnabled(s.alertsEnabled);
+    });
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -96,6 +118,41 @@ export function App() {
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UNITS_STORAGE_KEY, units);
+    } catch {
+      // Ignorar error de almacenamiento
+    }
+  }, [units]);
+
+  // Botón / gesto Atrás nativo de Android
+  useEffect(() => {
+    return registerAndroidBackButton(() => {
+      if (searchModalOpen) {
+        setSearchModalOpen(false);
+        return true;
+      }
+      if (sensorDetailOpen) {
+        setCloseSensorSignal((n) => n + 1);
+        return true;
+      }
+      if (activeTab !== 'now') {
+        triggerHaptic('light');
+        setActiveTab('now');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return true;
+      }
+      const now = Date.now();
+      if (now - lastBackPressMsRef.current < 2000) {
+        return false;
+      }
+      lastBackPressMsRef.current = now;
+      setNoticeMsg('Pulsa Atrás otra vez para salir de AtmósferaPro.');
+      return true;
+    });
+  }, [searchModalOpen, sensorDetailOpen, activeTab]);
 
   const handleInstallApp = async () => {
     if (!installPrompt) return;
@@ -338,6 +395,34 @@ export function App() {
     setNoticeMsg(res.message);
   };
 
+  const handleToggleNativeAlerts = async () => {
+    triggerHaptic('medium');
+    const next = !nativeAlertsEnabled;
+    const res = await toggleNativeAlerts(next);
+    if (!res.ok) {
+      setNoticeMsg('Las notificaciones nativas se activan al instalar la versión APK v2.0.');
+      return;
+    }
+    setNativeAlertsEnabled(res.alertsEnabled);
+    if (res.alertsEnabled) {
+      setNoticeMsg('Alertas nativas de lluvia, tormenta y viento activadas.');
+    } else if (next && !res.notificationsGranted) {
+      setNoticeMsg('Permiso de notificaciones denegado. Habilítalo en Ajustes → Aplicaciones → AtmósferaPro.');
+    } else {
+      setNoticeMsg('Alertas nativas en segundo plano desactivadas.');
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    triggerHaptic('light');
+    const sent = await triggerTestNativeAlert();
+    setNoticeMsg(
+      sent
+        ? 'Notificación de prueba enviada al panel del teléfono.'
+        : 'No se pudo enviar la prueba. Verifica el permiso de notificaciones en Android.'
+    );
+  };
+
   const lazyFallback = (
     <div className="loading-stage glass-panel loading-compact">
       <Loader2 size={24} className="spin text-sky" />
@@ -472,6 +557,8 @@ export function App() {
                   airQuality={bundle.airQuality}
                   trend={trend}
                   units={units}
+                  onDetailOpenChange={setSensorDetailOpen}
+                  closeDetailSignal={closeSensorSignal}
                 />
               )}
 
@@ -557,6 +644,28 @@ export function App() {
                           <span>Añadir Widget al Inicio</span>
                         </button>
 
+                        {isNativeApp() && (
+                          <>
+                            <button
+                              type="button"
+                              className={nativeAlertsEnabled ? 'btn-primary' : 'btn-ghost'}
+                              onClick={handleToggleNativeAlerts}
+                            >
+                              {nativeAlertsEnabled ? <Bell size={15} /> : <BellOff size={15} />}
+                              <span>{nativeAlertsEnabled ? 'Alertas nativas: ON' : 'Alertas nativas: OFF'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              onClick={handleSendTestAlert}
+                            >
+                              <Bell size={15} />
+                              <span>Probar alerta</span>
+                            </button>
+                          </>
+                        )}
+
                         {!isNativeApp() && installPrompt && !appInstalled && (
                           <button
                             type="button"
@@ -595,7 +704,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.4 · Widget 10 min + GPS pasivo · OTA activa.
+                      AtmósferaPro v2.0 · WorkManager + Alertas nativas + Modo Offline · OTA activa.
                     </div>
                   </section>
                 </>

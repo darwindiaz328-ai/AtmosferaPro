@@ -1,5 +1,6 @@
 package com.atmosferapro.meteo;
 
+import android.Manifest;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -11,8 +12,18 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
-@CapacitorPlugin(name = "WeatherWidget")
+@CapacitorPlugin(
+        name = "WeatherWidget",
+        permissions = {
+                @Permission(
+                        alias = "notifications",
+                        strings = { Manifest.permission.POST_NOTIFICATIONS }
+                )
+        }
+)
 public class WeatherWidgetPlugin extends Plugin {
 
     @PluginMethod
@@ -46,9 +57,120 @@ public class WeatherWidgetPlugin extends Plugin {
         ed.apply();
 
         WeatherWidgetProvider.refreshAllWidgets(ctx, false);
+        if (prefs.getBoolean("alertsEnabled", true)) {
+            WeatherAlertNotifier.ensureChannel(ctx);
+            WeatherSyncWorker.schedulePeriodic(ctx);
+        }
 
         JSObject ret = new JSObject();
         ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getCachedWeather(PluginCall call) {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        JSObject ret = new JSObject();
+        ret.put("city", prefs.getString("city", "AtmósferaPro"));
+        ret.put("temp", prefs.getString("temp", "--"));
+        ret.put("unit", prefs.getString("unit", "°C"));
+        ret.put("condition", prefs.getString("condition", ""));
+        ret.put("feelsLike", prefs.getString("feelsLike", ""));
+        ret.put("maxTemp", prefs.getString("maxTemp", "↑ Máx --"));
+        ret.put("minTemp", prefs.getString("minTemp", "↓ Mín --"));
+        ret.put("humidity", prefs.getString("humidity", "--%"));
+        ret.put("clouds", prefs.getString("clouds", "Nubes --%"));
+        ret.put("windSpeed", prefs.getString("windSpeed", "-- km/h"));
+        ret.put("windDir", prefs.getString("windDir", "VIENTO"));
+        ret.put("windGust", prefs.getString("windGust", ""));
+        ret.put("pressure", prefs.getString("pressure", "-- hPa"));
+        ret.put("pressureTrend", prefs.getString("pressureTrend", "Estable"));
+        ret.put("confidence", prefs.getString("confidence", "85%"));
+        ret.put("updatedAt", prefs.getString("updatedAt", ""));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getNativeSettings(PluginCall call) {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        JSObject ret = new JSObject();
+        ret.put("alertsEnabled", prefs.getBoolean("alertsEnabled", true));
+        ret.put("notificationsGranted", WeatherAlertNotifier.hasPermission(ctx));
+        ret.put("workManagerActive", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setAlertsEnabled(PluginCall call) {
+        Context ctx = getContext();
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean("alertsEnabled", enabled).apply();
+
+        if (!enabled) {
+            WeatherSyncWorker.cancelPeriodicIfUnused(ctx);
+            JSObject ret = new JSObject();
+            ret.put("alertsEnabled", false);
+            ret.put("notificationsGranted", WeatherAlertNotifier.hasPermission(ctx));
+            call.resolve(ret);
+            return;
+        }
+
+        WeatherAlertNotifier.ensureChannel(ctx);
+        WeatherSyncWorker.schedulePeriodic(ctx);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !WeatherAlertNotifier.hasPermission(ctx)) {
+            requestPermissionForAlias("notifications", call, "enableAlertsPermsCallback");
+            return;
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("alertsEnabled", true);
+        ret.put("notificationsGranted", true);
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void enableAlertsPermsCallback(PluginCall call) {
+        Context ctx = getContext();
+        boolean granted = WeatherAlertNotifier.hasPermission(ctx);
+        JSObject ret = new JSObject();
+        ret.put("alertsEnabled", granted);
+        ret.put("notificationsGranted", granted);
+        if (!granted) {
+            SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean("alertsEnabled", false).apply();
+            WeatherSyncWorker.cancelPeriodicIfUnused(ctx);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void sendTestAlert(PluginCall call) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !WeatherAlertNotifier.hasPermission(ctx)) {
+            requestPermissionForAlias("notifications", call, "testAlertPermsCallback");
+            return;
+        }
+        SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        WeatherAlertNotifier.sendTestNotification(ctx, prefs.getString("city", "tu zona"));
+        JSObject ret = new JSObject();
+        ret.put("sent", true);
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void testAlertPermsCallback(PluginCall call) {
+        Context ctx = getContext();
+        boolean granted = WeatherAlertNotifier.hasPermission(ctx);
+        if (granted) {
+            SharedPreferences prefs = ctx.getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            WeatherAlertNotifier.sendTestNotification(ctx, prefs.getString("city", "tu zona"));
+        }
+        JSObject ret = new JSObject();
+        ret.put("sent", granted);
         call.resolve(ret);
     }
 

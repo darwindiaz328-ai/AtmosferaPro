@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   server: {
     url: 'https://darwindiaz328-ai.github.io/AtmosferaPro/',
     androidScheme: 'https',
+    errorPath: 'offline.html',
     allowNavigation: ['darwindiaz328-ai.github.io'],
   },
   plugins: {

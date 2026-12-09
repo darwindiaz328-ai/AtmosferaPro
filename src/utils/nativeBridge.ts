@@ -1,4 +1,5 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
@@ -30,8 +31,18 @@ export interface WidgetSyncPayload {
   updatedAt: string;
 }
 
+export interface NativeAlertSettings {
+  alertsEnabled: boolean;
+  notificationsGranted: boolean;
+  workManagerActive: boolean;
+}
+
 interface WeatherWidgetPluginBridge {
   updateWidgetData(payload: WidgetSyncPayload): Promise<{ ok: boolean }>;
+  getCachedWeather(): Promise<Partial<WidgetSyncPayload>>;
+  getNativeSettings(): Promise<NativeAlertSettings>;
+  setAlertsEnabled(opts: { enabled: boolean }): Promise<{ alertsEnabled: boolean; notificationsGranted: boolean }>;
+  sendTestAlert(): Promise<{ sent: boolean }>;
   pinWidget(): Promise<{ supported: boolean; requested: boolean }>;
 }
 
@@ -159,11 +170,72 @@ export async function syncNativeWeatherWidget(payload: WidgetSyncPayload): Promi
   }
 }
 
+export async function getNativeAlertSettings(): Promise<NativeAlertSettings | null> {
+  if (!isNativeApp()) return null;
+  try {
+    return await WeatherWidget.getNativeSettings();
+  } catch {
+    return null;
+  }
+}
+
+export async function toggleNativeAlerts(
+  enabled: boolean
+): Promise<{ ok: boolean; alertsEnabled: boolean; notificationsGranted: boolean }> {
+  if (!isNativeApp()) {
+    return { ok: false, alertsEnabled: false, notificationsGranted: false };
+  }
+  try {
+    const res = await WeatherWidget.setAlertsEnabled({ enabled });
+    return { ok: true, ...res };
+  } catch {
+    return { ok: false, alertsEnabled: false, notificationsGranted: false };
+  }
+}
+
+export async function triggerTestNativeAlert(): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const res = await WeatherWidget.sendTestAlert();
+    return Boolean(res?.sent);
+  } catch {
+    return false;
+  }
+}
+
+export function registerAndroidBackButton(onBack: () => boolean): () => void {
+  if (!isNativeApp()) return () => {};
+  let handle: PluginListenerHandle | null = null;
+  let removed = false;
+
+  CapApp.addListener('backButton', () => {
+    const handled = onBack();
+    if (!handled) {
+      CapApp.exitApp();
+    }
+  })
+    .then((listener) => {
+      if (removed) {
+        listener.remove();
+      } else {
+        handle = listener;
+      }
+    })
+    .catch(() => {
+      // Ignorar si el plugin App no está disponible en versión previa de APK
+    });
+
+  return () => {
+    removed = true;
+    handle?.remove();
+  };
+}
+
 export async function pinNativeWeatherWidget(): Promise<{ ok: boolean; message: string }> {
   if (!isNativeApp()) {
     return {
       ok: false,
-      message: 'El widget de pantalla de inicio es nativo de Android y se activa al instalar el APK v1.3 en tu teléfono.',
+      message: 'El widget de pantalla de inicio es nativo de Android y se activa al instalar el APK v2.0 en tu teléfono.',
     };
   }
   try {
@@ -181,7 +253,7 @@ export async function pinNativeWeatherWidget(): Promise<{ ok: boolean; message: 
   } catch {
     return {
       ok: false,
-      message: 'Para usar el widget nativo, instala la nueva compilación AtmosferaPro-v1.3-Widget.apk (o mantén pulsada tu pantalla de inicio → Widgets).',
+      message: 'Para usar el widget nativo, instala la nueva compilación AtmosferaPro-v2.0 (o mantén pulsada tu pantalla de inicio → Widgets).',
     };
   }
 }

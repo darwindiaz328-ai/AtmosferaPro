@@ -1,11 +1,11 @@
-const CACHE_NAME = 'atmosferapro-shell-v1.4';
+const CACHE_NAME = 'atmosferapro-shell-v2.0';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['./', './manifest.webmanifest', './icon-192.png', './icon-512.png']).catch(() => undefined)
+        cache.addAll(['./', './offline.html', './manifest.webmanifest', './icon-192.png', './icon-512.png']).catch(() => undefined)
       )
   );
   self.skipWaiting();

@@ -19,7 +19,7 @@ if (fs.existsSync(gradlewPath)) {
   }
 }
 
-// 2. Copiar código fuente Java y recursos XML nativos del Widget desde native-android/
+// 2. Copiar código fuente Java, reglas ProGuard y recursos XML nativos desde native-android/
 const nativeJavaSrc = path.join(root, 'native-android/java');
 const androidJavaDest = path.join(androidDir, 'app/src/main/java/com/atmosferapro/meteo');
 if (fs.existsSync(nativeJavaSrc)) {
@@ -29,6 +29,12 @@ if (fs.existsSync(nativeJavaSrc)) {
       fs.copyFileSync(path.join(nativeJavaSrc, file), path.join(androidJavaDest, file));
     }
   }
+}
+
+const nativeProguard = path.join(root, 'native-android/proguard-rules.pro');
+const androidProguardDest = path.join(androidDir, 'app/proguard-rules.pro');
+if (fs.existsSync(nativeProguard)) {
+  fs.copyFileSync(nativeProguard, androidProguardDest);
 }
 
 const nativeResSrc = path.join(root, 'native-android/res');
@@ -45,7 +51,7 @@ if (fs.existsSync(nativeResSrc)) {
   }
 }
 
-// 3. Permisos nativos y Receiver del Widget en AndroidManifest.xml (idempotente)
+// 3. Permisos nativos y Receiver del Widget + BOOT_COMPLETED en AndroidManifest.xml (idempotente)
 const manifestPath = path.join(androidDir, 'app/src/main/AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -53,6 +59,8 @@ if (fs.existsSync(manifestPath)) {
     '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+    '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
     '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
   ];
 
@@ -73,6 +81,7 @@ if (fs.existsSync(manifestPath)) {
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.atmosferapro.meteo.ACTION_WIDGET_REFRESH" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -80,12 +89,65 @@ if (fs.existsSync(manifestPath)) {
         </receiver>
     </application>`;
     manifest = manifest.replace('</application>', receiverBlock);
+  } else if (!manifest.includes('android.intent.action.BOOT_COMPLETED')) {
+    manifest = manifest.replace(
+      '<action android:name="com.atmosferapro.meteo.ACTION_WIDGET_REFRESH" />',
+      `<action android:name="com.atmosferapro.meteo.ACTION_WIDGET_REFRESH" />\n                <action android:name="android.intent.action.BOOT_COMPLETED" />`
+    );
   }
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
-// 4. Fondo oscuro #060d1a en styles.xml y ic_launcher_background.xml
+// 4. Actualizar android/app/build.gradle (version 2.0.0, WorkManager, firma release y R8)
+const appGradlePath = path.join(androidDir, 'app/build.gradle');
+if (fs.existsSync(appGradlePath)) {
+  let gradle = fs.readFileSync(appGradlePath, 'utf8');
+
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 200');
+  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "2.0.0"');
+
+  if (!gradle.includes('androidx.work:work-runtime')) {
+    gradle = gradle.replace(
+      'implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"',
+      `implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"\n    implementation "androidx.work:work-runtime:2.9.0"`
+    );
+  }
+
+  if (!gradle.includes('signingConfigs')) {
+    const signingBlock = `    signingConfigs {
+        release {
+            def ksPath = System.getenv("RELEASE_STORE_FILE")
+            if (ksPath != null && !ksPath.isEmpty()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {`;
+    gradle = gradle.replace('    buildTypes {', signingBlock);
+  }
+
+  gradle = gradle.replace(
+    /buildTypes\s*\{\s*release\s*\{[\s\S]*?\}\s*\}/,
+    `buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv("RELEASE_STORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }`
+  );
+
+  fs.writeFileSync(appGradlePath, gradle, 'utf8');
+}
+
+// 5. Fondo oscuro #060d1a en styles.xml y ic_launcher_background.xml
 const stylesPath = path.join(androidDir, 'app/src/main/res/values/styles.xml');
 if (fs.existsSync(stylesPath)) {
   let styles = fs.readFileSync(stylesPath, 'utf8');
@@ -115,7 +177,7 @@ if (fs.existsSync(icBgPath)) {
   }
 }
 
-// 5. Asegurar íconos personalizados en mipmap-* cuando corre en CI o faltan
+// 6. Asegurar íconos personalizados en mipmap-* cuando corre en CI o faltan
 const icon192 = path.join(root, 'public/icon-192.png');
 if (fs.existsSync(icon192)) {
   const iconData = fs.readFileSync(icon192);
@@ -134,4 +196,4 @@ if (fs.existsSync(icon192)) {
   }
 }
 
-console.log('Configuración nativa Android + Widget verificada correctamente.');
+console.log('Configuración nativa Android v2.0 (WorkManager + Alertas + R8) verificada correctamente.');
