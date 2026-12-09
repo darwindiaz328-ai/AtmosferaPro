@@ -5,7 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_card"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="11dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="11dp"
+    android:paddingBottom="8dp">
 
     <!-- Fila superior: Ciudad + EN VIVO + Fiabilidad + Refrescar -->
     <LinearLayout
@@ -19,10 +22,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="AtmósferaPro"
             android:textColor="#F8FAFC"
-            android:textSize="15sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
@@ -30,13 +34,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:background="@drawable/widget_pill_live"
-            android:paddingStart="7dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="7dp"
-            android:paddingBottom="2dp"
+            android:includeFontPadding="false"
+            android:paddingStart="6dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="1dp"
             android:text="● EN VIVO"
             android:textColor="#4ADE80"
-            android:textSize="9sp"
+            android:textSize="8.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -49,25 +54,27 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_conf"
-            android:paddingStart="8dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="2dp"
+            android:includeFontPadding="false"
+            android:paddingStart="7dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="1dp"
             android:text="85%"
             android:textColor="#86EFAC"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_refresh_btn"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_marginStart="5dp"
             android:background="@drawable/widget_pill_extreme"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:text="↻"
             android:textColor="#7DD3FC"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -75,7 +82,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="3dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -98,7 +105,7 @@
                     android:includeFontPadding="false"
                     android:text="--.-"
                     android:textColor="#FFFFFF"
-                    android:textSize="32sp"
+                    android:textSize="26sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -106,17 +113,18 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="2dp"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="1dp"
+                    android:includeFontPadding="false"
                     android:text="°C"
                     android:textColor="#38BDF8"
-                    android:textSize="14sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -124,28 +132,30 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Sincronizando…"
                     android:textColor="#F1F5F9"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/widget_feels"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="5dp"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text=""
                     android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="3dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -153,13 +163,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/widget_pill_extreme"
-                    android:paddingStart="7dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="7dp"
-                    android:paddingBottom="2dp"
+                    android:includeFontPadding="false"
+                    android:paddingStart="6dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="1dp"
                     android:text="↑ Máx --"
                     android:textColor="#FDE68A"
-                    android:textSize="9.5sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -168,28 +179,29 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:background="@drawable/widget_pill_extreme"
-                    android:paddingStart="7dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="7dp"
-                    android:paddingBottom="2dp"
+                    android:includeFontPadding="false"
+                    android:paddingStart="6dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="1dp"
                     android:text="↓ Mín --"
                     android:textColor="#7DD3FC"
-                    android:textSize="9.5sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/widget_icon_box"
             android:gravity="center">
 
             <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:contentDescription="Condición del tiempo"
                 android:src="@drawable/ic_wx_partly" />
         </LinearLayout>
@@ -199,7 +211,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="5dp"
         android:orientation="horizontal">
 
         <!-- KPI 1: Humedad -->
@@ -209,26 +221,34 @@
             android:layout_weight="1"
             android:background="@drawable/widget_kpi_bg"
             android:orientation="vertical"
-            android:padding="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="HUMEDAD"
                 android:textColor="#38BDF8"
-                android:textSize="8.5sp"
+                android:textSize="8sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_humidity_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
                 android:fontFamily="monospace"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="--%"
                 android:textColor="#F8FAFC"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -236,42 +256,51 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Nubes --%"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp" />
+                android:textSize="8sp" />
         </LinearLayout>
 
         <!-- KPI 2: Viento -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_kpi_bg"
             android:orientation="vertical"
-            android:padding="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/widget_wind_lbl"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="VIENTO"
                 android:textColor="#22D3EE"
-                android:textSize="8.5sp"
+                android:textSize="8sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_wind_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
                 android:fontFamily="monospace"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="-- km/h"
                 android:textColor="#F8FAFC"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -279,40 +308,50 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Racha --"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp" />
+                android:textSize="8sp" />
         </LinearLayout>
 
         <!-- KPI 3: Presión -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_kpi_bg"
             android:orientation="vertical"
-            android:padding="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="PRESIÓN"
                 android:textColor="#F59E0B"
-                android:textSize="8.5sp"
+                android:textSize="8sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_pressure_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
                 android:fontFamily="monospace"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="---- hPa"
                 android:textColor="#F8FAFC"
-                android:textSize="11.5sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -320,10 +359,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Estable"
                 android:textColor="#38BDF8"
-                android:textSize="8.5sp" />
+                android:textSize="8sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

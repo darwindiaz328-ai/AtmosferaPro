@@ -585,7 +585,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.3 · Widget Nativo + Auto-actualización OTA activa.
+                      AtmósferaPro v1.3.1 · Widget Nativo + Auto-actualización OTA activa.
                     </div>
                   </section>
                 </>
