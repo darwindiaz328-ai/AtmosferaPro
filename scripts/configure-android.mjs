@@ -19,7 +19,33 @@ if (fs.existsSync(gradlewPath)) {
   }
 }
 
-// 2. Permisos nativos en AndroidManifest.xml (idempotente)
+// 2. Copiar código fuente Java y recursos XML nativos del Widget desde native-android/
+const nativeJavaSrc = path.join(root, 'native-android/java');
+const androidJavaDest = path.join(androidDir, 'app/src/main/java/com/atmosferapro/meteo');
+if (fs.existsSync(nativeJavaSrc)) {
+  fs.mkdirSync(androidJavaDest, { recursive: true });
+  for (const file of fs.readdirSync(nativeJavaSrc)) {
+    if (file.endsWith('.java')) {
+      fs.copyFileSync(path.join(nativeJavaSrc, file), path.join(androidJavaDest, file));
+    }
+  }
+}
+
+const nativeResSrc = path.join(root, 'native-android/res');
+const androidResDest = path.join(androidDir, 'app/src/main/res');
+if (fs.existsSync(nativeResSrc)) {
+  for (const subDir of fs.readdirSync(nativeResSrc)) {
+    const srcSub = path.join(nativeResSrc, subDir);
+    if (!fs.statSync(srcSub).isDirectory()) continue;
+    const destSub = path.join(androidResDest, subDir);
+    fs.mkdirSync(destSub, { recursive: true });
+    for (const file of fs.readdirSync(srcSub)) {
+      fs.copyFileSync(path.join(srcSub, file), path.join(destSub, file));
+    }
+  }
+}
+
+// 3. Permisos nativos y Receiver del Widget en AndroidManifest.xml (idempotente)
 const manifestPath = path.join(androidDir, 'app/src/main/AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -36,11 +62,30 @@ if (fs.existsSync(manifestPath)) {
       '</manifest>',
       `    ${missing.join('\n    ')}\n</manifest>`
     );
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
+
+  if (!manifest.includes('WeatherWidgetProvider')) {
+    const receiverBlock = `
+        <receiver
+            android:name=".WeatherWidgetProvider"
+            android:exported="true"
+            android:label="AtmósferaPro Clima">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.atmosferapro.meteo.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_info" />
+        </receiver>
+    </application>`;
+    manifest = manifest.replace('</application>', receiverBlock);
+  }
+
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
-// 3. Fondo oscuro #060d1a en styles.xml y ic_launcher_background.xml
+// 4. Fondo oscuro #060d1a en styles.xml y ic_launcher_background.xml
 const stylesPath = path.join(androidDir, 'app/src/main/res/values/styles.xml');
 if (fs.existsSync(stylesPath)) {
   let styles = fs.readFileSync(stylesPath, 'utf8');
@@ -70,7 +115,7 @@ if (fs.existsSync(icBgPath)) {
   }
 }
 
-// 4. Asegurar íconos personalizados en mipmap-* cuando corre en CI o faltan
+// 5. Asegurar íconos personalizados en mipmap-* cuando corre en CI o faltan
 const icon192 = path.join(root, 'public/icon-192.png');
 if (fs.existsSync(icon192)) {
   const iconData = fs.readFileSync(icon192);
@@ -89,4 +134,4 @@ if (fs.existsSync(icon192)) {
   }
 }
 
-console.log('Configuración nativa Android verificada correctamente.');
+console.log('Configuración nativa Android + Widget verificada correctamente.');

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bookmark, Download, FileText, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, Bookmark, Download, LayoutGrid, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import type { LocationInfo, UnitSystem, WeatherDataBundle } from './types/weather';
 import {
   detectUserLocation,
@@ -10,12 +10,23 @@ import {
 import {
   computeBarometricTrend,
   computeModelConsensus,
+  convertTempValue,
   evaluateWeatherAlerts,
+  formatPressure,
+  formatSpeed,
+  formatTemp,
   generateExpertDiagnosis,
-  generateWeatherBulletin,
+  getCardinalDirection,
+  getTempUnitSymbol,
   getWmoInfo,
 } from './utils/meteoPhysics';
-import { initNativeShell, isNativeApp, triggerHaptic } from './utils/nativeBridge';
+import {
+  initNativeShell,
+  isNativeApp,
+  pinNativeWeatherWidget,
+  syncNativeWeatherWidget,
+  triggerHaptic,
+} from './utils/nativeBridge';
 import { TopBar } from './components/TopBar';
 import { AlertBanner } from './components/AlertBanner';
 import { HeroCurrentWeather } from './components/HeroCurrentWeather';
@@ -26,7 +37,6 @@ import { MobileBottomNav, type AppTab } from './components/MobileBottomNav';
 const RadarMap = lazy(() => import('./components/RadarMap'));
 const DailyForecast = lazy(() => import('./components/DailyForecast'));
 const ModelComparisonPanel = lazy(() => import('./components/ModelComparisonPanel'));
-const BulletinModal = lazy(() => import('./components/BulletinModal'));
 const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'));
 
 const AUTO_REFRESH_SECONDS = 300;
@@ -57,7 +67,6 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [secondsToRefresh, setSecondsToRefresh] = useState<number>(AUTO_REFRESH_SECONDS);
-  const [bulletinOpen, setBulletinOpen] = useState<boolean>(false);
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<DeferredInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState<boolean>(false);
@@ -273,11 +282,6 @@ export function App() {
     return generateExpertDiagnosis(bundle, trend, consensus, alerts);
   }, [bundle, trend, consensus, alerts]);
 
-  const bulletinText = useMemo(() => {
-    if (!location || !bundle || !trend || !consensus) return '';
-    return generateWeatherBulletin(location, bundle, trend, consensus, alerts, units);
-  }, [location, bundle, trend, consensus, alerts, units]);
-
   const lastUpdatedLabel = useMemo(() => {
     if (!bundle?.fetchedAt) return '—';
     return new Intl.DateTimeFormat('es-ES', {
@@ -288,6 +292,41 @@ export function App() {
   }, [bundle?.fetchedAt]);
 
   const atmoClass = useMemo(() => getAtmosphereClass(bundle), [bundle]);
+
+  // Sincronizar automáticamente la tarjeta actual con el widget nativo de Android
+  useEffect(() => {
+    if (!location || !bundle || !trend || !consensus) return;
+    const { current, daily } = bundle.forecast;
+    const wmo = getWmoInfo(current.weather_code);
+    syncNativeWeatherWidget({
+      city: location.name,
+      temp: convertTempValue(current.temperature_2m, units).toFixed(1),
+      unit: getTempUnitSymbol(units),
+      condition: wmo.label,
+      feelsLike: `Sensación ${formatTemp(current.apparent_temperature, units, 1)}`,
+      maxTemp: `↑ Máx ${formatTemp(daily.temperature_2m_max[0], units, 0)}`,
+      minTemp: `↓ Mín ${formatTemp(daily.temperature_2m_min[0], units, 0)}`,
+      humidity: `${Math.round(current.relative_humidity_2m)}%`,
+      clouds: `Nubes ${Math.round(current.cloud_cover)}%`,
+      windSpeed: formatSpeed(current.wind_speed_10m, units),
+      windDir: `VIENTO ${getCardinalDirection(current.wind_direction_10m)}`,
+      windGust: `Racha ${formatSpeed(current.wind_gusts_10m, units)}`,
+      pressure: formatPressure(current.pressure_msl, units),
+      pressureTrend: `${trend.delta3h >= 0 ? '▲ +' : '▼ '}${trend.delta3h.toFixed(1)} hPa`,
+      confidence: `${consensus.confidenceScore}%`,
+      iconKey: wmo.iconKey,
+      isDay: current.is_day,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      unitSystem: units,
+      updatedAt: lastUpdatedLabel,
+    });
+  }, [location, bundle, trend, consensus, units, lastUpdatedLabel]);
+
+  const handlePinWidget = async () => {
+    const res = await pinNativeWeatherWidget();
+    setNoticeMsg(res.message);
+  };
 
   const lazyFallback = (
     <div className="loading-stage glass-panel loading-compact">
@@ -344,7 +383,6 @@ export function App() {
           onDetectGps={handleDetectGps}
           onChangeUnits={setUnits}
           onManualRefresh={() => location && loadWeatherForLocation(location)}
-          onOpenBulletin={() => setBulletinOpen(true)}
         />
 
         {!isNativeApp() && installPrompt && !appInstalled && (
@@ -406,6 +444,7 @@ export function App() {
                       triggerHaptic('light');
                       handleChangeTab('models');
                     }}
+                    onPinWidget={handlePinWidget}
                   />
                   <HourlyForecastChart forecast={bundle.forecast} units={units} />
                 </>
@@ -501,11 +540,11 @@ export function App() {
                           className="btn-primary"
                           onClick={() => {
                             triggerHaptic('medium');
-                            setBulletinOpen(true);
+                            handlePinWidget();
                           }}
                         >
-                          <FileText size={15} />
-                          <span>Boletín / Compartir</span>
+                          <LayoutGrid size={15} />
+                          <span>Añadir Widget al Inicio</span>
                         </button>
 
                         {!isNativeApp() && installPrompt && !appInstalled && (
@@ -546,7 +585,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.2 · Interfaz Spatial Glass · Auto-actualización OTA activa.
+                      AtmósferaPro v1.3 · Widget Nativo + Auto-actualización OTA activa.
                     </div>
                   </section>
                 </>
@@ -576,17 +615,6 @@ export function App() {
             onDetectGps={handleDetectGps}
             onToggleSaveLocation={handleToggleSaveLocation}
             onRemoveSavedLocation={handleRemoveSavedLocation}
-          />
-        </Suspense>
-      )}
-
-      {bulletinOpen && (
-        <Suspense fallback={null}>
-          <BulletinModal
-            open={bulletinOpen}
-            bulletinText={bulletinText}
-            locationName={location?.name ?? 'zona'}
-            onClose={() => setBulletinOpen(false)}
           />
         </Suspense>
       )}

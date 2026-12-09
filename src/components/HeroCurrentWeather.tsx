@@ -6,6 +6,7 @@ import {
   Compass,
   Droplets,
   Gauge,
+  LayoutGrid,
   Mountain,
   Navigation,
   ShieldCheck,
@@ -41,6 +42,7 @@ interface HeroCurrentWeatherProps {
   units: UnitSystem;
   lastUpdatedLabel: string;
   onJumpToModels: () => void;
+  onPinWidget?: () => void;
 }
 
 export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
@@ -52,6 +54,7 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
   units,
   lastUpdatedLabel,
   onJumpToModels,
+  onPinWidget,
 }) => {
   const [showFullDiagnosis, setShowFullDiagnosis] = useState(false);
 
@@ -87,16 +90,34 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          className={`confidence-pill confidence-pill-sm ${confidenceColor}`}
-          onClick={onJumpToModels}
-          title="Ver consenso multi-modelo ECMWF + GFS + ICON"
-        >
-          <ShieldCheck size={13} />
-          <span className="mono">{consensus.confidenceScore}%</span>
-          <span className="hide-on-xs">Fiabilidad</span>
-        </button>
+        <div className="hero-head-actions">
+          {onPinWidget && (
+            <button
+              type="button"
+              className="widget-pin-btn"
+              onClick={() => {
+                triggerHaptic('medium');
+                onPinWidget();
+              }}
+              title="Añadir esta tarjeta como widget en la pantalla de inicio"
+              aria-label="Añadir widget a pantalla de inicio"
+            >
+              <LayoutGrid size={13} />
+              <span>Widget</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`confidence-pill confidence-pill-sm ${confidenceColor}`}
+            onClick={onJumpToModels}
+            title="Ver consenso multi-modelo ECMWF + GFS + ICON"
+          >
+            <ShieldCheck size={13} />
+            <span className="mono">{consensus.confidenceScore}%</span>
+            <span className="hide-on-xs">Fiabilidad</span>
+          </button>
+        </div>
       </div>
 
       {/* Bloque escultural Temperatura + Condición */}
@@ -130,7 +151,7 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
         </div>
       </div>
 
-      {/* 3 KPIs siempre en fila horizontal con micro-indicadores visuales */}
+      {/* 3 KPIs siempre en fila horizontal en 1 sola línea limpia */}
       <div className="hero-kpi-row">
         <div className="kpi-mini-card kpi-luxury">
           <div className="kpi-mini-lbl">

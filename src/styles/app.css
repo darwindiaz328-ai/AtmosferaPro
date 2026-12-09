@@ -3100,3 +3100,36 @@ button {
     border-radius: 24px;
   }
 }
+
+/* v1.3 PULIDO DE KPI EN UNA LÍNEA Y BOTÓN WIDGET */
+.hero-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.widget-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.widget-pin-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: var(--sky);
+}
+
+.kpi-luxury .kpi-mini-val {
+  font-size: clamp(0.84rem, 2.7vw, 1.02rem);
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}

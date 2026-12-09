@@ -1,9 +1,40 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
+
+export interface WidgetSyncPayload {
+  city: string;
+  temp: string;
+  unit: string;
+  condition: string;
+  feelsLike: string;
+  maxTemp: string;
+  minTemp: string;
+  humidity: string;
+  clouds: string;
+  windSpeed: string;
+  windDir: string;
+  windGust: string;
+  pressure: string;
+  pressureTrend: string;
+  confidence: string;
+  iconKey: string;
+  isDay: number;
+  latitude: number;
+  longitude: number;
+  unitSystem: 'metric' | 'imperial' | 'aviation';
+  updatedAt: string;
+}
+
+interface WeatherWidgetPluginBridge {
+  updateWidgetData(payload: WidgetSyncPayload): Promise<{ ok: boolean }>;
+  pinWidget(): Promise<{ supported: boolean; requested: boolean }>;
+}
+
+const WeatherWidget = registerPlugin<WeatherWidgetPluginBridge>('WeatherWidget');
 
 export function isNativeApp(): boolean {
   try {
@@ -106,4 +137,40 @@ export async function shareNativeText(title: string, text: string): Promise<bool
   }
 
   return false;
+}
+
+export async function syncNativeWeatherWidget(payload: WidgetSyncPayload): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await WeatherWidget.updateWidgetData(payload);
+  } catch {
+    // Silencioso si el plugin aún no está compilado en un APK previo
+  }
+}
+
+export async function pinNativeWeatherWidget(): Promise<{ ok: boolean; message: string }> {
+  if (!isNativeApp()) {
+    return {
+      ok: false,
+      message: 'El widget de pantalla de inicio es nativo de Android y se activa al instalar el APK v1.3 en tu teléfono.',
+    };
+  }
+  try {
+    const res = await WeatherWidget.pinWidget();
+    if (res.supported && res.requested) {
+      return {
+        ok: true,
+        message: 'Solicitud enviada a tu pantalla de inicio. Confirma para fijar el widget de AtmósferaPro.',
+      };
+    }
+    return {
+      ok: false,
+      message: 'Tu launcher requiere añadirlo manualmente: mantén pulsada tu pantalla de inicio → Widgets → AtmósferaPro.',
+    };
+  } catch {
+    return {
+      ok: false,
+      message: 'Para usar el widget nativo, instala la nueva compilación AtmosferaPro-v1.3-Widget.apk (o mantén pulsada tu pantalla de inicio → Widgets).',
+    };
+  }
 }

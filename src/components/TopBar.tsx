@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import {
   ChevronDown,
-  FileText,
   LocateFixed,
   MapPin,
   RefreshCw,
@@ -22,7 +21,6 @@ interface TopBarProps {
   onDetectGps: () => void;
   onChangeUnits: (units: UnitSystem) => void;
   onManualRefresh: () => void;
-  onOpenBulletin: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -37,7 +35,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onDetectGps,
   onChangeUnits,
   onManualRefresh,
-  onOpenBulletin,
 }) => {
   const touchStartX = useRef<number | null>(null);
 
@@ -56,7 +53,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
           <div className="brand-text">
             <div className="brand-title">AtmósferaPro</div>
-            <div className="brand-sub"> CENTRO SINÓPTICO</div>
+            <div className="brand-sub">CENTRO SINÓPTICO</div>
           </div>
         </div>
 
@@ -153,20 +150,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <RefreshCw size={14} className={loading ? 'spin' : ''} />
           <span className="mono refresh-time hide-on-xs">{formatCountdown(secondsToRefresh)}</span>
-        </button>
-
-        <button
-          type="button"
-          className="btn-primary btn-icon-mobile"
-          onClick={() => {
-            triggerHaptic('light');
-            onOpenBulletin();
-          }}
-          title="Abrir Boletín Técnico y Compartir"
-          aria-label="Boletín Técnico"
-        >
-          <FileText size={14} />
-          <span className="hide-on-sm">Boletín</span>
         </button>
       </div>
     </header>
