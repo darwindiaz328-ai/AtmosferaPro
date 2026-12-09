@@ -71,7 +71,17 @@ export async function triggerHaptic(style: 'light' | 'medium' = 'light'): Promis
   }
 }
 
-export async function getNativeGpsCoordinates(): Promise<{ latitude: number; longitude: number }> {
+export interface GpsReadOptions {
+  highAccuracy?: boolean;
+  maximumAgeMs?: number;
+}
+
+export async function getNativeGpsCoordinates(
+  options: GpsReadOptions = {}
+): Promise<{ latitude: number; longitude: number }> {
+  const highAccuracy = options.highAccuracy ?? true;
+  const maximumAgeMs = options.maximumAgeMs ?? 120000;
+
   if (isNativeApp()) {
     const perms = await Geolocation.checkPermissions();
     if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
@@ -81,9 +91,9 @@ export async function getNativeGpsCoordinates(): Promise<{ latitude: number; lon
       }
     }
     const pos = await Geolocation.getCurrentPosition({
-      enableHighAccuracy: true,
+      enableHighAccuracy: highAccuracy,
       timeout: 8000,
-      maximumAge: 120000,
+      maximumAge: maximumAgeMs,
     });
     return {
       latitude: pos.coords.latitude,
@@ -105,9 +115,9 @@ export async function getNativeGpsCoordinates(): Promise<{ latitude: number; lon
       },
       (err) => reject(err),
       {
-        enableHighAccuracy: true,
+        enableHighAccuracy: highAccuracy,
         timeout: 6500,
-        maximumAge: 120000,
+        maximumAge: maximumAgeMs,
       }
     );
   });

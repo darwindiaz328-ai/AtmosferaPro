@@ -39,9 +39,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   const touchStartX = useRef<number | null>(null);
 
   const formatCountdown = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
+    const mins = Math.ceil(sec / 60);
+    return mins <= 1 ? '<1m' : `${mins}m`;
   };
 
   return (

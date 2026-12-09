@@ -5,6 +5,7 @@ import {
   detectUserLocation,
   fetchFullWeather,
   loadSavedLocations,
+  refreshAutoGpsLocation,
   saveLocationsList,
 } from './services/weatherApi';
 import {
@@ -39,7 +40,7 @@ const DailyForecast = lazy(() => import('./components/DailyForecast'));
 const ModelComparisonPanel = lazy(() => import('./components/ModelComparisonPanel'));
 const LocationSearchModal = lazy(() => import('./components/LocationSearchModal'));
 
-const AUTO_REFRESH_SECONDS = 300;
+const AUTO_REFRESH_SECONDS = 600;
 
 interface DeferredInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -160,25 +161,33 @@ export function App() {
     };
   }, [loadWeatherForLocation]);
 
-  // Temporizador + ahorro de batería en segundo plano (visibilitychange)
+  const refreshWithSmartGps = useCallback(
+    async (baseLoc: LocationInfo) => {
+      const updatedLoc = await refreshAutoGpsLocation(baseLoc);
+      await loadWeatherForLocation(updatedLoc);
+    },
+    [loadWeatherForLocation]
+  );
+
+  // Temporizador de bajo consumo (30s) + GPS inteligente cada 10 min + pausa en segundo plano
   useEffect(() => {
     if (!location) return;
     const id = window.setInterval(() => {
       if (document.hidden) return;
       setSecondsToRefresh((prev) => {
-        if (prev <= 1) {
-          loadWeatherForLocation(location);
+        if (prev <= 30) {
+          refreshWithSmartGps(location);
           return AUTO_REFRESH_SECONDS;
         }
-        return prev - 1;
+        return prev - 30;
       });
-    }, 1000);
+    }, 30000);
 
     const onVisibility = () => {
       if (!document.hidden && lastFetchedMsRef.current > 0) {
         const elapsedSec = (Date.now() - lastFetchedMsRef.current) / 1000;
         if (elapsedSec >= AUTO_REFRESH_SECONDS) {
-          loadWeatherForLocation(location);
+          refreshWithSmartGps(location);
         }
       }
     };
@@ -187,7 +196,7 @@ export function App() {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [location, loadWeatherForLocation]);
+  }, [location, refreshWithSmartGps]);
 
   const handleChangeTab = (tab: AppTab) => {
     setActiveTab(tab);
@@ -585,7 +594,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.3.1 · Widget Nativo + Auto-actualización OTA activa.
+                      AtmósferaPro v1.3.2 · GPS inteligente 10 min · OTA activa.
                     </div>
                   </section>
                 </>

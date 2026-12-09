@@ -132,6 +132,45 @@ export async function detectUserLocation(forceGpsOnly = false): Promise<Location
   };
 }
 
+export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export async function refreshAutoGpsLocation(currentLoc: LocationInfo): Promise<LocationInfo> {
+  // Respeta ubicaciones buscadas manualmente o guardadas en favoritas
+  if (currentLoc.source !== 'gps' && currentLoc.source !== 'ip') {
+    return currentLoc;
+  }
+
+  try {
+    // Lectura de bajo consumo (red/Wi-Fi/GPS pasivo, caché hasta 5 min)
+    const coords = await getNativeGpsCoordinates({
+      highAccuracy: false,
+      maximumAgeMs: 300000,
+    });
+    const movedKm = haversineKm(
+      currentLoc.latitude,
+      currentLoc.longitude,
+      coords.latitude,
+      coords.longitude
+    );
+
+    if (movedKm >= 2) {
+      return await reverseGeocode(coords.latitude, coords.longitude);
+    }
+    return currentLoc;
+  } catch {
+    return currentLoc;
+  }
+}
+
 export async function searchLocations(query: string): Promise<LocationInfo[]> {
   const clean = query.trim();
   if (clean.length < 2) return [];
