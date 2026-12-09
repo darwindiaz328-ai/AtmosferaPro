@@ -3,12 +3,27 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- Base sombreada de la nube -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M15.5,31H34.2A7.5,7.5 0,0 0,34.9 16.1A10.6,10.6 0,0 0,14.6 13.8A7.0,7.0 0,0 0,15.5 31Z" />
+    <!-- Cuerpo principal luminoso -->
     <path
         android:fillColor="#E2E8F0"
-        android:pathData="M18.5,30H34.7A7.3,7.3 0,0 0,35.4 15.4A10.2,10.2 0,0 0,15.6 13A6.6,6.6 0,0 0,18.5 30Z" />
+        android:pathData="M15.8,29.3H33.8A6.9,6.9 0,0 0,34.4 15.6A10.1,10.1 0,0 0,15.0 13.4A6.4,6.4 0,0 0,15.8 29.3Z" />
+    <!-- Brillo superior volumétrico -->
     <path
-        android:strokeColor="#38BDF8"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:pathData="M17,33L14.2,41 M24,33L21.2,43 M31,33L28.2,41" />
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.88"
+        android:pathData="M17.2,23.5A6.2,6.2 0,0 1,24.8 11.4A8.6,8.6 0,0 1,33.2 17.8A5.0,5.0 0,0 1,31.0 24.0H17.2Z" />
+    <!-- Gotas de lluvia en lágrima con brillo -->
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M16.2,33.2C16.2,33.2 13.5,37.0 13.5,38.8A2.7,2.7 0,0 0,18.9 38.8C18.9,37.0 16.2,33.2 16.2,33.2Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M24.2,34.8C24.2,34.8 21.5,38.6 21.5,40.4A2.7,2.7 0,0 0,26.9 40.4C26.9,38.6 24.2,34.8 24.2,34.8Z" />
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M32.0,33.0C32.0,33.0 29.4,36.6 29.4,38.3A2.6,2.6 0,0 0,34.6 38.3C34.6,36.6 32.0,33.0 32.0,33.0Z" />
 </vector>

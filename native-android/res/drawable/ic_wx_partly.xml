@@ -3,10 +3,22 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- Sol dorado posterior -->
     <path
-        android:fillColor="#FACC15"
-        android:pathData="M17,17m-7.5,0a7.5,7.5 0,1 1,15 0a7.5,7.5 0,1 1,-15 0" />
+        android:fillColor="#F59E0B"
+        android:pathData="M20,10.5A8.5,8.5 0,1 0,28.5 19A8.5,8.5 0,0 0,20 10.5Z" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M20,12A7,7 0,1 0,27 19A7,7 0,0 0,20 12Z" />
+    <!-- Nube frontal con volumen -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M16.5,36.5H34.5A7.2,7.2 0,0 0,35.1 22.2A9.8,9.8 0,0 0,16.2 20.2A6.6,6.6 0,0 0,16.5 36.5Z" />
     <path
         android:fillColor="#F1F5F9"
-        android:pathData="M18.5,38H34.7A7.3,7.3 0,0 0,35.4 23.4A10.2,10.2 0,0 0,15.6 21A6.6,6.6 0,0 0,18.5 38Z" />
+        android:pathData="M16.8,34.8H34.2A6.6,6.6 0,0 0,34.7 21.7A9.4,9.4 0,0 0,16.6 19.8A6.1,6.1 0,0 0,16.8 34.8Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.9"
+        android:pathData="M18.2,29.5A5.8,5.8 0,0 1,25.5 18.2A7.8,7.8 0,0 1,33.2 24.0A4.6,4.6 0,0 1,31.2 29.8H18.2Z" />
 </vector>
