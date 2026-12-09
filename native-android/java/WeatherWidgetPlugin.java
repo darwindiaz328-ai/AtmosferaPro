@@ -40,6 +40,7 @@ public class WeatherWidgetPlugin extends Plugin {
         ed.putInt("isDay", call.getInt("isDay", 1));
         ed.putString("latitude", String.valueOf(call.getDouble("latitude", 10.4806)));
         ed.putString("longitude", String.valueOf(call.getDouble("longitude", -66.9036)));
+        ed.putBoolean("autoLocation", Boolean.TRUE.equals(call.getBoolean("autoLocation", true)));
         ed.putString("unitSystem", call.getString("unitSystem", "metric"));
         ed.putString("updatedAt", call.getString("updatedAt", ""));
         ed.apply();

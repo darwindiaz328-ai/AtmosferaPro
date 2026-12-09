@@ -25,6 +25,7 @@ export interface WidgetSyncPayload {
   isDay: number;
   latitude: number;
   longitude: number;
+  autoLocation: boolean;
   unitSystem: 'metric' | 'imperial' | 'aviation';
   updatedAt: string;
 }

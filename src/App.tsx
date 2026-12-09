@@ -327,6 +327,7 @@ export function App() {
       isDay: current.is_day,
       latitude: location.latitude,
       longitude: location.longitude,
+      autoLocation: location.source === 'gps' || location.source === 'ip',
       unitSystem: units,
       updatedAt: lastUpdatedLabel,
     });
@@ -594,7 +595,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v1.3.2 · GPS inteligente 10 min · OTA activa.
+                      AtmósferaPro v1.4 · Widget 10 min + GPS pasivo · OTA activa.
                     </div>
                   </section>
                 </>

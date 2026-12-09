@@ -1,5 +1,7 @@
 package com.atmosferapro.meteo;
 
+import android.Manifest;
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -7,9 +9,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -29,13 +35,27 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
     public static final String PREFS_NAME = "AtmosferaProWidget";
     public static final String ACTION_WIDGET_REFRESH = "com.atmosferapro.meteo.ACTION_WIDGET_REFRESH";
+    private static final long REFRESH_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutos
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+
+    @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        schedulePeriodicRefresh(context);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        cancelPeriodicRefresh(context);
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
             updateAppWidgetView(context, appWidgetManager, appWidgetId);
         }
+        schedulePeriodicRefresh(context);
         fetchLiveInBackground(context);
     }
 
@@ -47,6 +67,33 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    private static PendingIntent getRefreshPendingIntent(Context context) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Intent intent = new Intent(context, WeatherWidgetProvider.class);
+        intent.setAction(ACTION_WIDGET_REFRESH);
+        return PendingIntent.getBroadcast(context, 1, intent, flags);
+    }
+
+    public static void schedulePeriodicRefresh(Context context) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = getRefreshPendingIntent(context);
+        // ELAPSED_REALTIME (sin WAKEUP): actualiza cada ~10 min cuando el dispositivo está despierto, cuidando la batería
+        am.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + REFRESH_INTERVAL_MS,
+                REFRESH_INTERVAL_MS,
+                pi
+        );
+    }
+
+    public static void cancelPeriodicRefresh(Context context) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        am.cancel(getRefreshPendingIntent(context));
+    }
+
     public static void refreshAllWidgets(Context context, boolean fetchRemote) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
@@ -54,8 +101,11 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         for (int id : ids) {
             updateAppWidgetView(context, manager, id);
         }
-        if (fetchRemote && ids.length > 0) {
-            fetchLiveInBackground(context);
+        if (ids.length > 0) {
+            schedulePeriodicRefresh(context);
+            if (fetchRemote) {
+                fetchLiveInBackground(context);
+            }
         }
     }
 
@@ -106,11 +156,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPending = PendingIntent.getActivity(context, 0, openAppIntent, flags);
         views.setOnClickPendingIntent(R.id.widget_root, openPending);
-
-        Intent refreshIntent = new Intent(context, WeatherWidgetProvider.class);
-        refreshIntent.setAction(ACTION_WIDGET_REFRESH);
-        PendingIntent refreshPending = PendingIntent.getBroadcast(context, 1, refreshIntent, flags);
-        views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPending);
+        views.setOnClickPendingIntent(R.id.widget_refresh_btn, getRefreshPendingIntent(context));
 
         manager.updateAppWidget(appWidgetId, views);
     }
@@ -140,36 +186,99 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         return R.drawable.ic_wx_partly;
     }
 
+    private static String httpGet(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "AtmosferaPro-Widget/1.4");
+        if (conn.getResponseCode() != 200) {
+            throw new RuntimeException("HTTP " + conn.getResponseCode());
+        }
+        BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            sb.append(line);
+        }
+        reader.close();
+        return sb.toString();
+    }
+
+    private static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private static Location readPassiveLocation(Context ctx) {
+        boolean hasFine = ctx.checkCallingOrSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ctx.checkCallingOrSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!hasFine && !hasCoarse) return null;
+
+        LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return null;
+        try {
+            Location loc = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
+            if (loc == null && hasCoarse) {
+                loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            }
+            return loc;
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
     private static void fetchLiveInBackground(Context context) {
         final Context appCtx = context.getApplicationContext();
         EXECUTOR.execute(() -> {
             try {
                 SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                String lat = prefs.getString("latitude", "10.4806");
-                String lon = prefs.getString("longitude", "-66.9036");
+                String latStr = prefs.getString("latitude", "10.4806");
+                String lonStr = prefs.getString("longitude", "-66.9036");
+                String city = prefs.getString("city", "AtmósferaPro");
                 String unitSystem = prefs.getString("unitSystem", "metric");
+                boolean autoLocation = prefs.getBoolean("autoLocation", true);
 
-                String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
-                        + "&longitude=" + lon
+                double lat = Double.parseDouble(latStr);
+                double lon = Double.parseDouble(lonStr);
+
+                // Ubicación pasiva en caché (0% impacto batería): solo cambia ciudad si se desplazó >= 2 km
+                if (autoLocation) {
+                    Location passiveLoc = readPassiveLocation(appCtx);
+                    if (passiveLoc != null) {
+                        double movedKm = haversineKm(lat, lon, passiveLoc.getLatitude(), passiveLoc.getLongitude());
+                        if (movedKm >= 2.0) {
+                            lat = passiveLoc.getLatitude();
+                            lon = passiveLoc.getLongitude();
+                            latStr = String.format(Locale.US, "%.4f", lat);
+                            lonStr = String.format(Locale.US, "%.4f", lon);
+                            try {
+                                String revStr = httpGet("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="
+                                        + latStr + "&longitude=" + lonStr + "&localityLanguage=es");
+                                JSONObject rev = new JSONObject(revStr);
+                                String resolved = rev.optString("city", "");
+                                if (resolved.isEmpty()) resolved = rev.optString("locality", "");
+                                if (resolved.isEmpty()) resolved = rev.optString("principalSubdivision", "");
+                                if (!resolved.isEmpty()) {
+                                    city = resolved;
+                                }
+                            } catch (Exception ignored) {
+                                // Si falla reverse geocode mantiene último nombre conocido
+                            }
+                        }
+                    }
+                }
+
+                String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + latStr
+                        + "&longitude=" + lonStr
                         + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
                         + "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
 
-                HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
-                conn.setRequestProperty("User-Agent", "AtmosferaPro-Widget/1.3");
-
-                if (conn.getResponseCode() != 200) return;
-
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
-                }
-                reader.close();
-
-                JSONObject json = new JSONObject(sb.toString());
+                JSONObject json = new JSONObject(httpGet(urlStr));
                 JSONObject current = json.getJSONObject("current");
                 JSONObject daily = json.getJSONObject("daily");
                 JSONArray maxArr = daily.getJSONArray("temperature_2m_max");
@@ -212,6 +321,9 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                 String nowTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
 
                 prefs.edit()
+                        .putString("city", city)
+                        .putString("latitude", latStr)
+                        .putString("longitude", lonStr)
                         .putString("temp", tempStr)
                         .putString("unit", unitSym)
                         .putString("condition", wmoInfo[0])

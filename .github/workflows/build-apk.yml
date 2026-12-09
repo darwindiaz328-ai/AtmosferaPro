@@ -53,10 +53,10 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Preparar archivo APK final
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk AtmosferaPro-v1.3.1-Widget.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AtmosferaPro-v1.4-Widget.apk
 
       - name: Subir APK compilado como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: AtmosferaPro-APK-Debug
-          path: AtmosferaPro-v1.3.1-Widget.apk
+          path: AtmosferaPro-v1.4-Widget.apk
