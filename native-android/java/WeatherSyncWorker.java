@@ -187,10 +187,20 @@ public class WeatherSyncWorker extends Worker {
             boolean isAero = "aviation".equals(unitSystem);
 
             String unitSym = isImp ? "°F" : "°C";
-            String tempStr = String.format(Locale.US, "%.1f", isImp ? (tempC * 9.0 / 5.0 + 32.0) : tempC);
-            String feelsStr = "Sensación " + String.format(Locale.US, "%.1f %s", isImp ? (appC * 9.0 / 5.0 + 32.0) : appC, unitSym);
-            String maxStr = "↑ Máx " + Math.round(isImp ? (tMaxC * 9.0 / 5.0 + 32.0) : tMaxC) + " " + unitSym;
-            String minStr = "↓ Mín " + Math.round(isImp ? (tMinC * 9.0 / 5.0 + 32.0) : tMinC) + " " + unitSym;
+            double dispTemp = isImp ? (tempC * 9.0 / 5.0 + 32.0) : tempC;
+            double dispApp = isImp ? (appC * 9.0 / 5.0 + 32.0) : appC;
+            double dispMax = isImp ? (tMaxC * 9.0 / 5.0 + 32.0) : tMaxC;
+            double dispMin = isImp ? (tMinC * 9.0 / 5.0 + 32.0) : tMinC;
+
+            String tempStr = String.format(Locale.US, "%.1f", dispTemp);
+            String feelsStr = "Sensación " + String.format(Locale.US, "%.1f %s", dispApp, unitSym);
+            String maxStr = "↑ Máx " + Math.round(dispMax) + " " + unitSym;
+            String minStr = "↓ Mín " + Math.round(dispMin) + " " + unitSym;
+            String minShort = Math.round(dispMin) + "° Mín";
+            String maxShort = Math.round(dispMax) + "° Máx";
+            int tempProgress = (int) Math.round(
+                    Math.max(5.0, Math.min(95.0, ((tempC - tMinC) / Math.max(1.0, tMaxC - tMinC)) * 100.0))
+            );
 
             String windUnit = isImp ? "mph" : (isAero ? "kt" : "km/h");
             double windFactor = isImp ? 0.621371 : (isAero ? 0.539957 : 1.0);
@@ -220,14 +230,19 @@ public class WeatherSyncWorker extends Worker {
                     .putString("feelsLike", feelsStr)
                     .putString("maxTemp", maxStr)
                     .putString("minTemp", minStr)
+                    .putString("minShort", minShort)
+                    .putString("maxShort", maxShort)
+                    .putInt("tempProgress", tempProgress)
                     .putString("humidity", hum + "%")
                     .putString("clouds", "Nubes " + clouds + "%")
                     .putString("windSpeed", windStr)
                     .putString("windDir", "VIENTO " + dirs[dirIdx])
+                    .putString("windCardinal", dirs[dirIdx])
                     .putString("windGust", gustStr)
                     .putString("pressure", pressureStr)
                     .putString("pressureTrend", pressureTrendStr)
                     .putString("updatedAt", nowTime)
+                    .putLong("updatedAtMs", System.currentTimeMillis())
                     .apply();
 
             WeatherAlertNotifier.maybeNotifySevereWeather(

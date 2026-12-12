@@ -10,12 +10,19 @@
     android:paddingEnd="11dp"
     android:paddingBottom="8dp">
 
-    <!-- Fila superior: Ciudad + EN VIVO + Fiabilidad + Refrescar circular -->
+    <!-- Fila superior: Pin + Ciudad + EN VIVO | Píldora Actualizado + Confianza | Refrescar circular -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="Ubicación"
+            android:src="@drawable/ic_widget_pin" />
 
         <TextView
             android:id="@+id/widget_city"
@@ -29,13 +36,13 @@
             android:shadowRadius="2"
             android:text="AtmósferaPro"
             android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/widget_pill_live"
             android:includeFontPadding="false"
             android:paddingStart="6dp"
@@ -44,7 +51,7 @@
             android:paddingBottom="1.5dp"
             android:text="● EN VIVO"
             android:textColor="#86EFAC"
-            android:textSize="8.5sp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -53,35 +60,37 @@
             android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/widget_conf"
+            android:id="@+id/widget_status_pill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_conf"
+            android:background="@drawable/widget_pill_status"
+            android:ellipsize="end"
             android:includeFontPadding="false"
+            android:maxLines="1"
             android:paddingStart="7dp"
-            android:paddingTop="1.5dp"
+            android:paddingTop="2dp"
             android:paddingEnd="7dp"
-            android:paddingBottom="1.5dp"
-            android:text="85%"
-            android:textColor="#BBF7D0"
-            android:textSize="9.5sp"
+            android:paddingBottom="2dp"
+            android:text="Sync • 85%"
+            android:textColor="#CBD5E1"
+            android:textSize="8.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_refresh_btn"
-            android:layout_width="23dp"
-            android:layout_height="23dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_marginStart="5dp"
             android:background="@drawable/widget_refresh_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="↻"
             android:textColor="#F8FAFC"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Bloque central: Temperatura + Condición + Caja de cristal con ícono -->
+    <!-- Bloque central: Temperatura + Condición + Barra Mín/Máx | Ícono grande libre -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -98,6 +107,7 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="bottom"
                 android:orientation="horizontal">
 
                 <TextView
@@ -111,7 +121,7 @@
                     android:shadowRadius="3"
                     android:text="--.-"
                     android:textColor="#FFFFFF"
-                    android:textSize="26sp"
+                    android:textSize="27sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -119,22 +129,30 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="2dp"
-                    android:layout_marginTop="1dp"
+                    android:layout_marginBottom="3dp"
                     android:includeFontPadding="false"
                     android:shadowColor="#80000000"
                     android:shadowDy="1"
                     android:shadowRadius="2"
                     android:text="°C"
                     android:textColor="#7DD3FC"
-                    android:textSize="12sp"
+                    android:textSize="12.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="Estado"
+                    android:src="@drawable/ic_kpi_cloud_mini" />
 
                 <TextView
                     android:id="@+id/widget_condition"
@@ -148,14 +166,22 @@
                     android:shadowRadius="2"
                     android:text="Sincronizando…"
                     android:textColor="#FFFFFF"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="2dp"
+                    android:contentDescription="Sensación"
+                    android:src="@drawable/ic_widget_thermo" />
 
                 <TextView
                     android:id="@+id/widget_feels"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:includeFontPadding="false"
                     android:maxLines="1"
@@ -163,70 +189,68 @@
                     android:shadowDy="1"
                     android:shadowRadius="2"
                     android:text=""
-                    android:textColor="#E2E8F0"
+                    android:textColor="#CBD5E1"
                     android:textSize="9.5sp" />
             </LinearLayout>
 
+            <!-- Barra térmica Mín —●— Máx -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/widget_max"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/widget_pill_max"
-                    android:includeFontPadding="false"
-                    android:paddingStart="6dp"
-                    android:paddingTop="1.5dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="1.5dp"
-                    android:text="↑ Máx --"
-                    android:textColor="#FDE68A"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/widget_min"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
-                    android:background="@drawable/widget_pill_min"
                     android:includeFontPadding="false"
-                    android:paddingStart="6dp"
-                    android:paddingTop="1.5dp"
-                    android:paddingEnd="6dp"
-                    android:paddingBottom="1.5dp"
-                    android:text="↓ Mín --"
-                    android:textColor="#BAE6FD"
+                    android:text="--° Mín"
+                    android:textColor="#E2E8F0"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/widget_temp_bar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="5dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="55"
+                    android:progressDrawable="@drawable/widget_temp_progress" />
+
+                <TextView
+                    android:id="@+id/widget_max"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="--° Máx"
+                    android:textColor="#E2E8F0"
                     android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="55dp"
-            android:layout_height="55dp"
+        <!-- Ícono climático flotante libre (sin caja cuadrada) -->
+        <ImageView
+            android:id="@+id/widget_icon"
+            android:layout_width="64dp"
+            android:layout_height="56dp"
             android:layout_marginStart="8dp"
-            android:background="@drawable/widget_icon_box"
-            android:gravity="center">
-
-            <ImageView
-                android:id="@+id/widget_icon"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:contentDescription="Condición del tiempo"
-                android:src="@drawable/ic_wx_partly" />
-        </LinearLayout>
+            android:contentDescription="Condición del tiempo"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_wx_cloud" />
     </LinearLayout>
 
-    <!-- Fila inferior: 3 KPIs de cristal con ícono outline en esquina superior derecha -->
+    <!-- Fila inferior: 3 KPIs de cristal -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
 
         <!-- KPI 1: Humedad -->
@@ -260,8 +284,8 @@
                     android:textStyle="bold" />
 
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
                     android:contentDescription="Humedad"
                     android:src="@drawable/ic_kpi_drop" />
             </LinearLayout>
@@ -270,7 +294,7 @@
                 android:id="@+id/widget_humidity_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="1.5dp"
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:includeFontPadding="false"
@@ -280,20 +304,34 @@
                 android:shadowRadius="2"
                 android:text="--%"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/widget_clouds_sub"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Nubes --%"
-                android:textColor="#CBD5E1"
-                android:textSize="8sp" />
+                android:layout_marginTop="1.5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:layout_marginEnd="3dp"
+                    android:contentDescription="Nubes"
+                    android:src="@drawable/ic_kpi_cloud_mini" />
+
+                <TextView
+                    android:id="@+id/widget_clouds_sub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Nubes --%"
+                    android:textColor="#CBD5E1"
+                    android:textSize="8sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- KPI 2: Viento -->
@@ -329,34 +367,53 @@
                     android:textStyle="bold" />
 
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
                     android:contentDescription="Viento"
                     android:src="@drawable/ic_kpi_wind" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/widget_wind_val"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:fontFamily="monospace"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:shadowColor="#73000000"
-                android:shadowDy="1"
-                android:shadowRadius="2"
-                android:text="-- km/h"
-                android:textColor="#FFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="1.5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_wind_val"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#73000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="2"
+                    android:text="-- km/h"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_wind_dir_chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:includeFontPadding="false"
+                    android:text="➤ E"
+                    android:textColor="#CBD5E1"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/widget_wind_gust"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="1.5dp"
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -397,8 +454,8 @@
                     android:textStyle="bold" />
 
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
                     android:contentDescription="Presión"
                     android:src="@drawable/ic_kpi_gauge" />
             </LinearLayout>
@@ -407,7 +464,7 @@
                 android:id="@+id/widget_pressure_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="1.5dp"
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:includeFontPadding="false"
@@ -424,13 +481,14 @@
                 android:id="@+id/widget_pressure_sub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="1.5dp"
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Estable"
-                android:textColor="#7DD3FC"
-                android:textSize="8sp" />
+                android:textColor="#4ADE80"
+                android:textSize="8sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

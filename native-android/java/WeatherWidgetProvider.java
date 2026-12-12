@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
@@ -75,7 +76,6 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent pi = getRefreshPendingIntent(context);
-        // ELAPSED_REALTIME (sin WAKEUP): dispara en segundo plano cuando el equipo está despierto, cuidando la batería
         am.setInexactRepeating(
                 AlarmManager.ELAPSED_REALTIME,
                 SystemClock.elapsedRealtime() + REFRESH_INTERVAL_MS,
@@ -105,6 +105,25 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    private static String buildStatusLabel(SharedPreferences prefs, String confidence) {
+        long updatedAtMs = prefs.getLong("updatedAtMs", 0L);
+        String updatedAt = prefs.getString("updatedAt", "");
+        if (updatedAtMs > 0L) {
+            long diffMin = Math.max(0L, (System.currentTimeMillis() - updatedAtMs) / 60000L);
+            if (diffMin == 0L) {
+                return "Actualizado ahora • " + confidence;
+            }
+            if (diffMin < 60L) {
+                return "Actualizado hace " + diffMin + " min • " + confidence;
+            }
+        }
+        if (!updatedAt.isEmpty()) {
+            String hhmm = updatedAt.length() >= 5 ? updatedAt.substring(0, 5) : updatedAt;
+            return "Sync " + hhmm + " • " + confidence;
+        }
+        return "Confianza " + confidence;
+    }
+
     private static void updateAppWidgetView(Context context, AppWidgetManager manager, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
@@ -114,35 +133,48 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         String unit = prefs.getString("unit", "°C");
         String condition = prefs.getString("condition", "Toca para sincronizar");
         String feelsLike = prefs.getString("feelsLike", "");
-        String maxTemp = prefs.getString("maxTemp", "↑ Máx --");
-        String minTemp = prefs.getString("minTemp", "↓ Mín --");
+        String minShort = prefs.getString("minShort", "--° Mín");
+        String maxShort = prefs.getString("maxShort", "--° Máx");
+        int tempProgress = Math.max(5, Math.min(95, prefs.getInt("tempProgress", 55)));
         String humidity = prefs.getString("humidity", "--%");
         String clouds = prefs.getString("clouds", "Nubes --%");
         String windSpeed = prefs.getString("windSpeed", "-- km/h");
         String windDir = prefs.getString("windDir", "VIENTO");
+        String windCardinal = prefs.getString("windCardinal", "");
         String windGust = prefs.getString("windGust", "");
         String pressure = prefs.getString("pressure", "-- hPa");
         String pressureTrend = prefs.getString("pressureTrend", "Estable");
         String confidence = prefs.getString("confidence", "85%");
-        String iconKey = prefs.getString("iconKey", "partly-cloudy");
+        String iconKey = prefs.getString("iconKey", "cloud");
         int isDay = prefs.getInt("isDay", 1);
 
+        if (windCardinal.isEmpty() && windDir.startsWith("VIENTO ")) {
+            windCardinal = windDir.substring(7).trim();
+        }
+        String windChip = windCardinal.isEmpty() ? "" : ("➤ " + windCardinal);
+
         views.setTextViewText(R.id.widget_city, city);
+        views.setTextViewText(R.id.widget_status_pill, buildStatusLabel(prefs, confidence));
         views.setTextViewText(R.id.widget_temp, temp);
         views.setTextViewText(R.id.widget_unit, unit);
         views.setTextViewText(R.id.widget_condition, condition);
         views.setTextViewText(R.id.widget_feels, feelsLike);
-        views.setTextViewText(R.id.widget_max, maxTemp);
-        views.setTextViewText(R.id.widget_min, minTemp);
-        views.setTextViewText(R.id.widget_conf, confidence);
+        views.setTextViewText(R.id.widget_min, minShort);
+        views.setTextViewText(R.id.widget_max, maxShort);
+        views.setProgressBar(R.id.widget_temp_bar, 100, tempProgress, false);
 
         views.setTextViewText(R.id.widget_humidity_val, humidity);
         views.setTextViewText(R.id.widget_clouds_sub, clouds);
         views.setTextViewText(R.id.widget_wind_lbl, windDir);
         views.setTextViewText(R.id.widget_wind_val, windSpeed);
+        views.setTextViewText(R.id.widget_wind_dir_chip, windChip);
         views.setTextViewText(R.id.widget_wind_gust, windGust);
         views.setTextViewText(R.id.widget_pressure_val, pressure);
         views.setTextViewText(R.id.widget_pressure_sub, pressureTrend);
+        views.setTextColor(
+                R.id.widget_pressure_sub,
+                pressureTrend.startsWith("▼") ? Color.parseColor("#7DD3FC") : Color.parseColor("#4ADE80")
+        );
         views.setImageViewResource(R.id.widget_icon, resolveIconRes(iconKey, isDay));
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT

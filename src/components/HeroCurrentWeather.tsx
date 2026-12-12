@@ -8,9 +8,9 @@ import {
   Gauge,
   LayoutGrid,
   Mountain,
-  Navigation,
   ShieldCheck,
   Sparkles,
+  Thermometer,
   Wind,
 } from 'lucide-react';
 import type {
@@ -60,8 +60,15 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
 
   const { current, daily, elevation, timezone_abbreviation } = bundle.forecast;
   const wmo = getWmoInfo(current.weather_code);
-  const tMin = daily.temperature_2m_min[0];
-  const tMax = daily.temperature_2m_max[0];
+  const tMin = daily.temperature_2m_min[0] ?? current.temperature_2m - 4;
+  const tMax = daily.temperature_2m_max[0] ?? current.temperature_2m + 4;
+  const minDisp = Math.round(convertTempValue(tMin, units));
+  const maxDisp = Math.round(convertTempValue(tMax, units));
+  const tempPct = Math.max(
+    8,
+    Math.min(92, ((current.temperature_2m - tMin) / Math.max(1, tMax - tMin)) * 100)
+  );
+  const windCard = getCardinalDirection(current.wind_direction_10m);
 
   const mainTempNumber = convertTempValue(current.temperature_2m, units).toFixed(1);
   const unitSym = getTempUnitSymbol(units);
@@ -73,8 +80,7 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
       ? 'pill-amber'
       : 'pill-red';
 
-  const trendColorClass =
-    trend.delta3h < -0.7 ? 'text-amber' : trend.delta3h > 0.7 ? 'text-emerald' : 'text-sky';
+  const trendColorClass = trend.delta3h >= 0 ? 'text-emerald' : 'text-sky';
 
   return (
     <section className="hero-card hero-compact hero-luxury glass-panel">
@@ -130,17 +136,22 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
 
           <div className="hero-condition-stack">
             <span className="condition-pill">{wmo.label}</span>
-            <span className="feels-like-lbl mono">
-              Sensación {formatTemp(current.apparent_temperature, units, 1)}
+            <span className="feels-like-lbl feels-like-inline mono">
+              <Thermometer size={12} className="text-slate" />
+              <span>Sensación {formatTemp(current.apparent_temperature, units, 1)}</span>
             </span>
           </div>
 
-          <div className="hero-extremes-pills mono">
-            <span className="extreme-tag extreme-max">
-              ↑ Máx {formatTemp(tMax, units, 0)}
+          <div className="hero-temp-range-row mono">
+            <span className="range-end">
+              <strong>{minDisp}°</strong> Mín
             </span>
-            <span className="extreme-tag extreme-min">
-              ↓ Mín {formatTemp(tMin, units, 0)}
+            <div className="hero-range-track" aria-label={`Rango térmico de ${minDisp}° a ${maxDisp}°`}>
+              <div className="hero-range-fill" style={{ width: `${tempPct}%` }} />
+              <span className="hero-range-thumb" style={{ left: `${tempPct}%` }} />
+            </div>
+            <span className="range-end">
+              <strong>{maxDisp}°</strong> Máx
             </span>
           </div>
         </div>
@@ -173,16 +184,12 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
         <div className="kpi-mini-card kpi-luxury">
           <div className="kpi-mini-lbl">
             <Wind size={12} className="text-cyan" />
-            <span>VIENTO {getCardinalDirection(current.wind_direction_10m)}</span>
+            <span>VIENTO {windCard}</span>
           </div>
           <div className="kpi-wind-inline">
             <span className="kpi-mini-val mono">{formatSpeed(current.wind_speed_10m, units)}</span>
-            <span
-              className="wind-dir-badge"
-              style={{ transform: `rotate(${current.wind_direction_10m + 180}deg)` }}
-              title={`Dirección ${Math.round(current.wind_direction_10m)}°`}
-            >
-              <Navigation size={11} />
+            <span className="wind-card-chip mono" title={`Dirección ${Math.round(current.wind_direction_10m)}°`}>
+              ➤ {windCard}
             </span>
           </div>
           <div className="kpi-mini-sub mono">Racha {formatSpeed(current.wind_gusts_10m, units)}</div>
@@ -196,7 +203,7 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
           <div className="kpi-mini-val mono">{formatPressure(current.pressure_msl, units)}</div>
           <div className={`kpi-mini-sub mono ${trendColorClass}`}>
             {trend.delta3h >= 0 ? '▲ +' : '▼ '}
-            {trend.delta3h.toFixed(1)} hPa · {trend.label}
+            {trend.delta3h.toFixed(1)} hPa
           </div>
         </div>
       </div>

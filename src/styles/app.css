@@ -3420,3 +3420,66 @@ button {
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 4px 14px rgba(56, 189, 248, 0.22);
 }
+
+/* =========================================================
+   v2.1.0 — BARRA TÉRMICA MÍN/MÁX Y CHIP VIENTO EN HERO
+   ========================================================= */
+.feels-like-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero-temp-range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  max-width: 245px;
+}
+
+.range-end {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.range-end strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.hero-range-track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: visible;
+}
+
+.hero-range-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7dd3fc 0%, #fde68a 58%, #fb923c 100%);
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.35);
+}
+
+.hero-range-thumb {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fffbeb;
+  border: 2px solid #fbbf24;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.85);
+}
+
+.wind-card-chip {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+}

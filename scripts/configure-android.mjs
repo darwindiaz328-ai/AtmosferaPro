@@ -104,8 +104,8 @@ const appGradlePath = path.join(androidDir, 'app/build.gradle');
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 202');
-  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "2.0.2"');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 210');
+  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "2.1.0"');
 
   if (!gradle.includes('androidx.work:work-runtime')) {
     gradle = gradle.replace(

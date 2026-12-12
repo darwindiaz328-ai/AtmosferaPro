@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Cristal translúcido que deja ver el fondo de pantalla con alta legibilidad -->
+    <!-- Cristal translúcido azul-petróleo elegante -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:startColor="#6B213449"
-                android:centerColor="#59152538"
-                android:endColor="#780D1928" />
+                android:startColor="#78132A3C"
+                android:centerColor="#6E102434"
+                android:endColor="#850B1B28" />
             <corners android:radius="22dp" />
-            <stroke android:width="1.2dp" android:color="#66DCEEFF" />
+            <stroke android:width="1.1dp" android:color="#59CFE8FF" />
         </shape>
     </item>
-    <!-- Reflejo especular suave en el borde superior -->
+    <!-- Brillo especular superior sutil -->
     <item
         android:left="1dp"
         android:top="1dp"
         android:right="1dp"
-        android:bottom="58dp">
+        android:bottom="60dp">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:startColor="#28FFFFFF"
+                android:startColor="#24FFFFFF"
                 android:endColor="#00FFFFFF" />
             <corners
                 android:topLeftRadius="21dp"

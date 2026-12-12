@@ -455,18 +455,28 @@ export function App() {
     if (!location || !bundle || !trend || !consensus) return;
     const { current, daily } = bundle.forecast;
     const wmo = getWmoInfo(current.weather_code);
+    const tMinC = daily.temperature_2m_min[0] ?? current.temperature_2m - 4;
+    const tMaxC = daily.temperature_2m_max[0] ?? current.temperature_2m + 4;
+    const tempProgress = Math.round(
+      Math.max(5, Math.min(95, ((current.temperature_2m - tMinC) / Math.max(1, tMaxC - tMinC)) * 100))
+    );
+    const windCard = getCardinalDirection(current.wind_direction_10m);
     syncNativeWeatherWidget({
       city: location.name,
       temp: convertTempValue(current.temperature_2m, units).toFixed(1),
       unit: getTempUnitSymbol(units),
       condition: wmo.label,
       feelsLike: `Sensación ${formatTemp(current.apparent_temperature, units, 1)}`,
-      maxTemp: `↑ Máx ${formatTemp(daily.temperature_2m_max[0], units, 0)}`,
-      minTemp: `↓ Mín ${formatTemp(daily.temperature_2m_min[0], units, 0)}`,
+      maxTemp: `↑ Máx ${formatTemp(tMaxC, units, 0)}`,
+      minTemp: `↓ Mín ${formatTemp(tMinC, units, 0)}`,
+      minShort: `${Math.round(convertTempValue(tMinC, units))}° Mín`,
+      maxShort: `${Math.round(convertTempValue(tMaxC, units))}° Máx`,
+      tempProgress,
       humidity: `${Math.round(current.relative_humidity_2m)}%`,
       clouds: `Nubes ${Math.round(current.cloud_cover)}%`,
       windSpeed: formatSpeed(current.wind_speed_10m, units),
-      windDir: `VIENTO ${getCardinalDirection(current.wind_direction_10m)}`,
+      windDir: `VIENTO ${windCard}`,
+      windCardinal: windCard,
       windGust: `Racha ${formatSpeed(current.wind_gusts_10m, units)}`,
       pressure: formatPressure(current.pressure_msl, units),
       pressureTrend: `${trend.delta3h >= 0 ? '▲ +' : '▼ '}${trend.delta3h.toFixed(1)} hPa`,
@@ -795,7 +805,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.0.5 · Arranque instantáneo + Carga atómica OTA + WorkManager.
+                      AtmósferaPro v2.1.0 · Widget Barra Térmica + Arranque instantáneo + WorkManager.
                     </div>
                   </section>
                 </>

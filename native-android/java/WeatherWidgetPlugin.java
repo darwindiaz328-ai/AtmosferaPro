@@ -39,10 +39,14 @@ public class WeatherWidgetPlugin extends Plugin {
         ed.putString("feelsLike", call.getString("feelsLike", ""));
         ed.putString("maxTemp", call.getString("maxTemp", "↑ Máx --"));
         ed.putString("minTemp", call.getString("minTemp", "↓ Mín --"));
+        ed.putString("minShort", call.getString("minShort", "--° Mín"));
+        ed.putString("maxShort", call.getString("maxShort", "--° Máx"));
+        ed.putInt("tempProgress", call.getInt("tempProgress", 55));
         ed.putString("humidity", call.getString("humidity", "--%"));
         ed.putString("clouds", call.getString("clouds", "Nubes --%"));
         ed.putString("windSpeed", call.getString("windSpeed", "-- km/h"));
         ed.putString("windDir", call.getString("windDir", "VIENTO"));
+        ed.putString("windCardinal", call.getString("windCardinal", ""));
         ed.putString("windGust", call.getString("windGust", ""));
         ed.putString("pressure", call.getString("pressure", "-- hPa"));
         ed.putString("pressureTrend", call.getString("pressureTrend", "Estable"));
@@ -54,6 +58,7 @@ public class WeatherWidgetPlugin extends Plugin {
         ed.putBoolean("autoLocation", Boolean.TRUE.equals(call.getBoolean("autoLocation", true)));
         ed.putString("unitSystem", call.getString("unitSystem", "metric"));
         ed.putString("updatedAt", call.getString("updatedAt", ""));
+        ed.putLong("updatedAtMs", System.currentTimeMillis());
         ed.apply();
 
         WeatherWidgetProvider.refreshAllWidgets(ctx, false);

@@ -14,10 +14,14 @@ export interface WidgetSyncPayload {
   feelsLike: string;
   maxTemp: string;
   minTemp: string;
+  minShort: string;
+  maxShort: string;
+  tempProgress: number;
   humidity: string;
   clouds: string;
   windSpeed: string;
   windDir: string;
+  windCardinal: string;
   windGust: string;
   pressure: string;
   pressureTrend: string;
