@@ -805,7 +805,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.1.0 · Widget Barra Térmica + Arranque instantáneo + WorkManager.
+                      AtmósferaPro v2.1.1 · Widget Barra Térmica + Refresco 28dp + WorkManager.
                     </div>
                   </section>
                 </>

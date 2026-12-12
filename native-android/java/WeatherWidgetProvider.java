@@ -46,6 +46,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_WIDGET_REFRESH.equals(action)) {
+            showRefreshingState(context);
             WeatherSyncWorker.enqueueImmediate(context);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             refreshAllWidgets(context, false);
@@ -53,6 +54,19 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             if (prefs.getBoolean("alertsEnabled", true) || hasActiveWidgets(context)) {
                 WeatherSyncWorker.schedulePeriodic(context);
             }
+        }
+    }
+
+    private static void showRefreshingState(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        if (manager == null) return;
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
+        if (ids == null || ids.length == 0) return;
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
+        views.setTextViewText(R.id.widget_status_pill, "Actualizando…");
+        views.setTextColor(R.id.widget_status_pill, Color.parseColor("#7DD3FC"));
+        for (int id : ids) {
+            manager.partiallyUpdateAppWidget(id, views);
         }
     }
 
@@ -155,6 +169,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
         views.setTextViewText(R.id.widget_city, city);
         views.setTextViewText(R.id.widget_status_pill, buildStatusLabel(prefs, confidence));
+        views.setTextColor(R.id.widget_status_pill, Color.parseColor("#CBD5E1"));
         views.setTextViewText(R.id.widget_temp, temp);
         views.setTextViewText(R.id.widget_unit, unit);
         views.setTextViewText(R.id.widget_condition, condition);

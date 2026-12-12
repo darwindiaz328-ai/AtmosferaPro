@@ -260,6 +260,7 @@ public class WeatherSyncWorker extends Worker {
             WeatherWidgetProvider.refreshAllWidgets(appCtx, false);
             return Result.success();
         } catch (Exception e) {
+            WeatherWidgetProvider.refreshAllWidgets(appCtx, false);
             return getRunAttemptCount() < 2 ? Result.retry() : Result.failure();
         }
     }
