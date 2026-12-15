@@ -1,7 +1,8 @@
 import React, { useId, useMemo, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock, Sunrise, Sunset } from 'lucide-react';
 import type { OpenMeteoForecastResponse, UnitSystem } from '../types/weather';
 import {
+  computeHourIsDay,
   convertSpeedValue,
   convertTempValue,
   findCurrentHourIndex,
@@ -37,6 +38,7 @@ interface HourPoint {
   cape: number;
   uv: number;
   code: number;
+  isDay: number;
 }
 
 function buildSmoothCurve(points: Array<{ x: number; y: number }>): string {
@@ -81,6 +83,11 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         cape: forecast.hourly.cape[i] ?? 0,
         uv: forecast.hourly.uv_index[i] ?? 0,
         code: forecast.hourly.weather_code[i] ?? 0,
+        isDay: computeHourIsDay(
+          forecast.hourly.time[i],
+          forecast.daily.sunrise,
+          forecast.daily.sunset
+        ),
       });
     }
     return out;
@@ -262,24 +269,49 @@ export const HourlyForecastChart: React.FC<HourlyForecastChartProps> = ({ foreca
         <div className="hourly-strip hourly-strip-modern">
           {hours.slice(0, 24).map((h, i) => {
             const pop = Math.round(h.popPct);
+            const hourPrefix = h.time.slice(0, 13);
+            const matchingRise = (forecast.daily.sunrise ?? []).find(
+              (s) => s && s.slice(0, 13) === hourPrefix
+            );
+            const matchingSet = (forecast.daily.sunset ?? []).find(
+              (s) => s && s.slice(0, 13) === hourPrefix
+            );
+
             return (
-              <button
-                key={h.time}
-                type="button"
-                className={`hourly-chip hourly-capsule ${activeIdx === i ? 'active' : ''} ${i === 0 ? 'is-now' : ''}`}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setHoverIdx(i);
-                }}
-              >
-                <span className="capsule-time mono">{i === 0 ? 'Ahora' : formatLocalTime(h.time)}</span>
-                <WeatherIcon code={h.code} size={26} />
-                <strong className="capsule-temp mono">{formatTemp(h.tempC, units, 0)}</strong>
-                <div className="capsule-rain-track" title={`Probabilidad de lluvia ${pop}%`}>
-                  <i style={{ width: `${Math.max(pop > 0 ? 14 : 0, pop)}%` }} />
-                </div>
-                <span className="chip-pop mono">{pop > 0 ? `${pop}%` : '·'}</span>
-              </button>
+              <React.Fragment key={h.time}>
+                <button
+                  type="button"
+                  className={`hourly-chip hourly-capsule ${activeIdx === i ? 'active' : ''} ${i === 0 ? 'is-now' : ''}`}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setHoverIdx(i);
+                  }}
+                >
+                  <span className="capsule-time mono">{i === 0 ? 'Ahora' : formatLocalTime(h.time)}</span>
+                  <WeatherIcon code={h.code} isDay={h.isDay} size={26} />
+                  <strong className="capsule-temp mono">{formatTemp(h.tempC, units, 0)}</strong>
+                  <div className="capsule-rain-track" title={`Probabilidad de lluvia ${pop}%`}>
+                    <i style={{ width: `${Math.max(pop > 0 ? 14 : 0, pop)}%` }} />
+                  </div>
+                  <span className="chip-pop mono">{pop > 0 ? `${pop}%` : '·'}</span>
+                </button>
+
+                {matchingRise && (
+                  <div className="hourly-chip hourly-capsule capsule-sun-event capsule-sunrise" aria-label="Amanecer">
+                    <span className="capsule-time mono">{formatLocalTime(matchingRise)}</span>
+                    <Sunrise size={22} className="text-amber" />
+                    <strong className="capsule-event-lbl">Amanecer</strong>
+                  </div>
+                )}
+
+                {matchingSet && (
+                  <div className="hourly-chip hourly-capsule capsule-sun-event capsule-sunset" aria-label="Atardecer">
+                    <span className="capsule-time mono">{formatLocalTime(matchingSet)}</span>
+                    <Sunset size={22} className="text-amber" />
+                    <strong className="capsule-event-lbl">Atardecer</strong>
+                  </div>
+                )}
+              </React.Fragment>
             );
           })}
         </div>

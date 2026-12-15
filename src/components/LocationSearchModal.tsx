@@ -8,14 +8,17 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { LocationInfo } from '../types/weather';
-import { searchLocations } from '../services/weatherApi';
+import type { LocationInfo, UnitSystem } from '../types/weather';
+import { loadCachedWeather, searchLocations } from '../services/weatherApi';
+import { formatTemp } from '../utils/meteoPhysics';
 import { triggerHaptic } from '../utils/nativeBridge';
+import { WeatherIcon } from './WeatherIcon';
 
 interface LocationSearchModalProps {
   open: boolean;
   currentLocation: LocationInfo | null;
   savedLocations: LocationInfo[];
+  units?: UnitSystem;
   onClose: () => void;
   onSelectLocation: (loc: LocationInfo) => void;
   onDetectGps: () => void;
@@ -27,6 +30,7 @@ export const LocationSearchModal: React.FC<LocationSearchModalProps> = ({
   open,
   currentLocation,
   savedLocations,
+  units = 'metric',
   onClose,
   onSelectLocation,
   onDetectGps,
@@ -177,36 +181,45 @@ export const LocationSearchModal: React.FC<LocationSearchModalProps> = ({
                 Aún no tienes zonas guardadas. Toca "Guardar zona" para tener acceso rápido con un toque.
               </div>
             ) : (
-              savedLocations.map((loc, idx) => (
-                <div key={`${loc.latitude}-${loc.longitude}-${idx}`} className="saved-row sheet-saved-row">
-                  <button
-                    type="button"
-                    className="saved-select-btn"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onSelectLocation({ ...loc, source: 'saved' });
-                      onClose();
-                    }}
-                  >
-                    <MapPin size={15} className="text-sky" />
-                    <span>
-                      <strong>{loc.name}</strong>
-                      {loc.country ? ` · ${loc.country}` : ''}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn-danger"
-                    title="Eliminar de favoritas"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onRemoveSavedLocation(loc);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))
+              savedLocations.map((loc, idx) => {
+                const snap = loadCachedWeather(loc)?.forecast?.current;
+                return (
+                  <div key={`${loc.latitude}-${loc.longitude}-${idx}`} className="saved-row sheet-saved-row">
+                    <button
+                      type="button"
+                      className="saved-select-btn"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onSelectLocation({ ...loc, source: 'saved' });
+                        onClose();
+                      }}
+                    >
+                      <MapPin size={15} className="text-sky" />
+                      <span className="saved-name-col">
+                        <strong>{loc.name}</strong>
+                        {loc.country ? ` · ${loc.country}` : ''}
+                      </span>
+                      {snap && (
+                        <span className="saved-mini-wx mono">
+                          <WeatherIcon code={snap.weather_code} isDay={snap.is_day} size={18} />
+                          <strong>{formatTemp(snap.temperature_2m, units, 0)}</strong>
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-danger"
+                      title="Eliminar de favoritas"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onRemoveSavedLocation(loc);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

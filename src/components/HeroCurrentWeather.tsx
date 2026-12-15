@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -8,6 +8,7 @@ import {
   Gauge,
   LayoutGrid,
   Mountain,
+  Share2,
   ShieldCheck,
   Sparkles,
   Thermometer,
@@ -41,6 +42,10 @@ interface HeroCurrentWeatherProps {
   diagnosis: string;
   units: UnitSystem;
   lastUpdatedLabel: string;
+  favoritesCount?: number;
+  activeFavoriteIndex?: number;
+  onCycleFavorite?: (dir: 1 | -1) => void;
+  onShareWeather?: () => void;
   onJumpToModels: () => void;
   onPinWidget?: () => void;
 }
@@ -53,10 +58,16 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
   diagnosis,
   units,
   lastUpdatedLabel,
+  favoritesCount = 0,
+  activeFavoriteIndex = -1,
+  onCycleFavorite,
+  onShareWeather,
   onJumpToModels,
   onPinWidget,
 }) => {
   const [showFullDiagnosis, setShowFullDiagnosis] = useState(false);
+  const swipeStartX = useRef<number | null>(null);
+  const swipeStartY = useRef<number | null>(null);
 
   const { current, daily, elevation, timezone_abbreviation } = bundle.forecast;
   const wmo = getWmoInfo(current.weather_code);
@@ -82,21 +93,84 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
 
   const trendColorClass = trend.delta3h >= 0 ? 'text-emerald' : 'text-sky';
 
+  const yesterdayLabel = (() => {
+    const dC = bundle.yesterdayDeltaC;
+    if (dC == null || !Number.isFinite(dC)) return null;
+    const mag = units === 'imperial' ? Math.abs(dC * 1.8) : Math.abs(dC);
+    if (mag < 0.5) return 'Similar a ayer a esta hora';
+    const sym = getTempUnitSymbol(units);
+    return dC > 0
+      ? `↑ ${mag.toFixed(1)} ${sym} más cálido que ayer`
+      : `↓ ${mag.toFixed(1)} ${sym} más fresco que ayer`;
+  })();
+
   return (
-    <section className="hero-card hero-compact hero-luxury glass-panel">
+    <section
+      className="hero-card hero-compact hero-luxury glass-panel"
+      onTouchStart={(e) => {
+        if (favoritesCount < 2 || !onCycleFavorite) return;
+        swipeStartX.current = e.touches[0].clientX;
+        swipeStartY.current = e.touches[0].clientY;
+      }}
+      onTouchEnd={(e) => {
+        if (
+          favoritesCount < 2 ||
+          !onCycleFavorite ||
+          swipeStartX.current == null ||
+          swipeStartY.current == null
+        ) {
+          return;
+        }
+        const dx = e.changedTouches[0].clientX - swipeStartX.current;
+        const dy = e.changedTouches[0].clientY - swipeStartY.current;
+        swipeStartX.current = null;
+        swipeStartY.current = null;
+        if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          triggerHaptic('light');
+          onCycleFavorite(dx < 0 ? 1 : -1);
+        }
+      }}
+    >
       <div className="hero-ambient-glow" aria-hidden="true" />
 
       {/* Cabecera de 1 línea */}
       <div className="hero-compact-head">
-        <div className="hero-title-inline">
-          <h1>{location.name}</h1>
-          <span className="live-mini-pill">
-            <span className="pulse-dot" />
-            EN VIVO
-          </span>
+        <div>
+          <div className="hero-title-inline">
+            <h1>{location.name}</h1>
+            <span className="live-mini-pill">
+              <span className="pulse-dot" />
+              EN VIVO
+            </span>
+          </div>
+          {favoritesCount >= 2 && (
+            <div className="fav-carousel-dots" aria-label="Ciudades favoritas">
+              {Array.from({ length: Math.min(favoritesCount, 6) }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`fav-dot ${i === activeFavoriteIndex ? 'active' : ''}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="hero-head-actions">
+          {onShareWeather && (
+            <button
+              type="button"
+              className="widget-pin-btn hero-share-btn"
+              onClick={() => {
+                triggerHaptic('light');
+                onShareWeather();
+              }}
+              title="Compartir reporte o postal del clima"
+              aria-label="Compartir clima"
+            >
+              <Share2 size={13} />
+            </button>
+          )}
+
           {onPinWidget && (
             <button
               type="button"
@@ -141,6 +215,8 @@ export const HeroCurrentWeather: React.FC<HeroCurrentWeatherProps> = ({
               <span>Sensación {formatTemp(current.apparent_temperature, units, 1)}</span>
             </span>
           </div>
+
+          {yesterdayLabel && <div className="yesterday-delta-lbl mono">{yesterdayLabel}</div>}
 
           <div className="hero-temp-range-row mono">
             <span className="range-end">

@@ -9,6 +9,8 @@ import type {
 import { getNativeGpsCoordinates } from '../utils/nativeBridge';
 
 const CACHE_PREFIX = 'meteo_cache_';
+const CACHE_LRU_INDEX_KEY = 'meteo_cache_lru_v1';
+const MAX_CACHED_ZONES = 10;
 const SAVED_LOCATIONS_KEY = 'meteo_saved_locations_v1';
 const LAST_LOCATION_KEY = 'meteo_last_location_v1';
 
@@ -198,6 +200,71 @@ function getCacheKey(lat: number, lon: number): string {
   return `${CACHE_PREFIX}${lat.toFixed(2)}_${lon.toFixed(2)}`;
 }
 
+function normalizeForecastAndComputeYesterday(raw: OpenMeteoForecastResponse): {
+  normalized: OpenMeteoForecastResponse;
+  yesterdayDeltaC: number | null;
+} {
+  let yesterdayDeltaC: number | null = null;
+  const curPrefix = raw.current?.time?.slice(0, 13) ?? '';
+  if (curPrefix && Array.isArray(raw.hourly?.time)) {
+    const curIdx = raw.hourly.time.findIndex((t) => t.startsWith(curPrefix));
+    if (curIdx >= 24) {
+      const yTemp = raw.hourly.temperature_2m?.[curIdx - 24];
+      if (typeof yTemp === 'number' && Number.isFinite(yTemp)) {
+        yesterdayDeltaC = Number((raw.current.temperature_2m - yTemp).toFixed(1));
+      }
+    }
+  }
+
+  const todayDate = raw.current?.time?.slice(0, 10) ?? '';
+  const d = raw.daily;
+  let normalizedDaily = d;
+  if (todayDate && Array.isArray(d?.time)) {
+    const todayIdx = d.time.findIndex((t) => t >= todayDate);
+    if (todayIdx > 0) {
+      normalizedDaily = {
+        time: d.time.slice(todayIdx),
+        weather_code: (d.weather_code ?? []).slice(todayIdx),
+        temperature_2m_max: (d.temperature_2m_max ?? []).slice(todayIdx),
+        temperature_2m_min: (d.temperature_2m_min ?? []).slice(todayIdx),
+        apparent_temperature_max: (d.apparent_temperature_max ?? []).slice(todayIdx),
+        apparent_temperature_min: (d.apparent_temperature_min ?? []).slice(todayIdx),
+        sunrise: (d.sunrise ?? []).slice(todayIdx),
+        sunset: (d.sunset ?? []).slice(todayIdx),
+        daylight_duration: (d.daylight_duration ?? []).slice(todayIdx),
+        uv_index_max: (d.uv_index_max ?? []).slice(todayIdx),
+        precipitation_sum: (d.precipitation_sum ?? []).slice(todayIdx),
+        rain_sum: (d.rain_sum ?? []).slice(todayIdx),
+        precipitation_probability_max: (d.precipitation_probability_max ?? []).slice(todayIdx),
+        wind_speed_10m_max: (d.wind_speed_10m_max ?? []).slice(todayIdx),
+        wind_gusts_10m_max: (d.wind_gusts_10m_max ?? []).slice(todayIdx),
+        wind_direction_10m_dominant: (d.wind_direction_10m_dominant ?? []).slice(todayIdx),
+      };
+    }
+  }
+
+  return {
+    normalized: { ...raw, daily: normalizedDaily },
+    yesterdayDeltaC,
+  };
+}
+
+function saveWeatherBundleLru(key: string, bundle: WeatherDataBundle): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(bundle));
+    const rawIdx = localStorage.getItem(CACHE_LRU_INDEX_KEY);
+    const list: string[] = rawIdx ? JSON.parse(rawIdx) : [];
+    const updated = [key, ...list.filter((k) => k !== key)];
+    while (updated.length > MAX_CACHED_ZONES) {
+      const evicted = updated.pop();
+      if (evicted) localStorage.removeItem(evicted);
+    }
+    localStorage.setItem(CACHE_LRU_INDEX_KEY, JSON.stringify(updated));
+  } catch {
+    // Ignorar si el almacenamiento local está lleno
+  }
+}
+
 export async function fetchFullWeather(
   location: LocationInfo,
   signal?: AbortSignal
@@ -207,9 +274,10 @@ export async function fetchFullWeather(
   const forecastUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
     `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+    `&minutely_15=precipitation` +
     `&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,cape,freezing_level_height,shortwave_radiation` +
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,rain_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
-    `&timezone=auto&forecast_days=10`;
+    `&timezone=auto&past_days=1&forecast_days=10`;
 
   const airQualityUrl =
     `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}` +
@@ -233,20 +301,18 @@ export async function fetchFullWeather(
   }
 
   if (forecastRes.status === 'fulfilled') {
+    const { normalized, yesterdayDeltaC } = normalizeForecastAndComputeYesterday(forecastRes.value);
     const bundle: WeatherDataBundle = {
-      forecast: forecastRes.value,
+      forecast: normalized,
       airQuality: aqRes.status === 'fulfilled' ? aqRes.value : null,
       multiModel: multiRes.status === 'fulfilled' ? multiRes.value : null,
       rainViewer: rvRes.status === 'fulfilled' ? rvRes.value : null,
+      yesterdayDeltaC,
       fetchedAt: new Date().toISOString(),
       fromCache: false,
     };
 
-    try {
-      localStorage.setItem(getCacheKey(latitude, longitude), JSON.stringify(bundle));
-    } catch {
-      // Ignorar si el almacenamiento local está lleno
-    }
+    saveWeatherBundleLru(getCacheKey(latitude, longitude), bundle);
     return bundle;
   }
 

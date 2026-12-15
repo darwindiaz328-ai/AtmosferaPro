@@ -76,6 +76,11 @@ export interface ForecastDaily {
   wind_direction_10m_dominant: number[];
 }
 
+export interface ForecastMinutely15 {
+  time: string[];
+  precipitation: (number | null)[];
+}
+
 export interface OpenMeteoForecastResponse {
   latitude: number;
   longitude: number;
@@ -87,6 +92,7 @@ export interface OpenMeteoForecastResponse {
   current: ForecastCurrent;
   hourly: ForecastHourly;
   daily: ForecastDaily;
+  minutely_15?: ForecastMinutely15;
 }
 
 export interface AirQualityCurrent {
@@ -156,8 +162,33 @@ export interface WeatherDataBundle {
   airQuality: AirQualityResponse | null;
   multiModel: MultiModelResponse | null;
   rainViewer: RainViewerResponse | null;
+  yesterdayDeltaC?: number | null;
   fetchedAt: string;
   fromCache: boolean;
+}
+
+export interface MinutelyRainSlot {
+  timeLabel: string;
+  mm: number;
+  pctHeight: number;
+}
+
+export interface MinutelyNowcastInfo {
+  hasRain: boolean;
+  isRainingNow: boolean;
+  minutesToStart: number | null;
+  headline: string;
+  subline: string;
+  widgetAlert: string;
+  slots: MinutelyRainSlot[];
+}
+
+export interface LifestyleIndexItem {
+  id: 'driving' | 'outdoor' | 'umbrella' | 'drying';
+  title: string;
+  status: string;
+  level: 'optimal' | 'caution' | 'poor';
+  detail: string;
 }
 
 export type AlertSeverity = 'critical' | 'warning' | 'advisory';

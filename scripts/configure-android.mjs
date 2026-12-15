@@ -96,6 +96,23 @@ if (fs.existsSync(manifestPath)) {
     );
   }
 
+  if (!manifest.includes('WeatherWidgetCompactProvider')) {
+    const compactReceiverBlock = `
+        <receiver
+            android:name=".WeatherWidgetCompactProvider"
+            android:exported="true"
+            android:label="AtmósferaPro Compacto (4x1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_compact_info" />
+        </receiver>
+    </application>`;
+    manifest = manifest.replace('</application>', compactReceiverBlock);
+  }
+
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
@@ -104,8 +121,8 @@ const appGradlePath = path.join(androidDir, 'app/build.gradle');
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 211');
-  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "2.1.1"');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 220');
+  gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "2.2.0"');
 
   if (!gradle.includes('androidx.work:work-runtime')) {
     gradle = gradle.replace(

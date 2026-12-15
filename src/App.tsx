@@ -15,6 +15,8 @@ import {
   computeBarometricTrend,
   computeModelConsensus,
   convertTempValue,
+  evaluateLifestyleIndices,
+  evaluateMinutelyNowcast,
   evaluateWeatherAlerts,
   formatPressure,
   formatSpeed,
@@ -24,6 +26,7 @@ import {
   getTempUnitSymbol,
   getWmoInfo,
 } from './utils/meteoPhysics';
+import { shareWeatherReport } from './utils/shareWeatherCard';
 import {
   clearNativeNotifications,
   getNativeAlertSettings,
@@ -39,7 +42,9 @@ import {
 import { TopBar } from './components/TopBar';
 import { AlertBanner } from './components/AlertBanner';
 import { HeroCurrentWeather } from './components/HeroCurrentWeather';
+import { MinutelyRainBanner } from './components/MinutelyRainBanner';
 import { HourlyForecastChart } from './components/HourlyForecastChart';
+import { LifestyleIndicesCard } from './components/LifestyleIndicesCard';
 import { AtmosphericMetricsGrid } from './components/AtmosphericMetricsGrid';
 import { MobileBottomNav, type AppTab } from './components/MobileBottomNav';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
@@ -91,11 +96,23 @@ interface DeferredInstallPromptEvent extends Event {
 
 function getAtmosphereClass(bundle: WeatherDataBundle | null): string {
   if (!bundle) return 'atmo-clear-day';
-  const { weather_code, is_day } = bundle.forecast.current;
+  const { weather_code, is_day, time } = bundle.forecast.current;
   const cat = getWmoInfo(weather_code).category;
   if (cat === 'storm') return 'atmo-storm';
   if (cat === 'rain' || cat === 'drizzle') return 'atmo-rain';
   if (cat === 'fog') return 'atmo-fog';
+
+  // Detectar hora dorada (45 min alrededor de amanecer o atardecer)
+  const rise = bundle.forecast.daily.sunrise?.[0];
+  const set = bundle.forecast.daily.sunset?.[0];
+  const nowMs = new Date(time).getTime();
+  if (rise && Math.abs(nowMs - new Date(rise).getTime()) <= 45 * 60 * 1000) {
+    return 'atmo-golden';
+  }
+  if (set && Math.abs(nowMs - new Date(set).getTime()) <= 45 * 60 * 1000) {
+    return 'atmo-golden';
+  }
+
   if (cat === 'cloudy') return is_day ? 'atmo-cloudy' : 'atmo-clear-night';
   return is_day ? 'atmo-clear-day' : 'atmo-clear-night';
 }
@@ -439,6 +456,29 @@ export function App() {
     return generateExpertDiagnosis(bundle, trend, consensus, alerts);
   }, [bundle, trend, consensus, alerts]);
 
+  const minutelyNowcast = useMemo(() => {
+    if (!bundle) return null;
+    return evaluateMinutelyNowcast(
+      bundle.forecast.minutely_15,
+      bundle.forecast.current.time,
+      bundle.forecast.current.precipitation
+    );
+  }, [bundle]);
+
+  const lifestyleIndices = useMemo(() => {
+    if (!bundle) return [];
+    return evaluateLifestyleIndices(bundle);
+  }, [bundle]);
+
+  const activeFavoriteIndex = useMemo(() => {
+    if (!location || savedLocations.length < 2) return -1;
+    return savedLocations.findIndex(
+      (s) =>
+        Math.abs(s.latitude - location.latitude) < 0.02 &&
+        Math.abs(s.longitude - location.longitude) < 0.02
+    );
+  }, [location, savedLocations]);
+
   const lastUpdatedLabel = useMemo(() => {
     if (!bundle?.fetchedAt) return '—';
     return new Intl.DateTimeFormat('es-ES', {
@@ -461,11 +501,15 @@ export function App() {
       Math.max(5, Math.min(95, ((current.temperature_2m - tMinC) / Math.max(1, tMaxC - tMinC)) * 100))
     );
     const windCard = getCardinalDirection(current.wind_direction_10m);
+    const widgetCondition =
+      minutelyNowcast?.hasRain && minutelyNowcast.widgetAlert
+        ? minutelyNowcast.widgetAlert
+        : wmo.label;
     syncNativeWeatherWidget({
       city: location.name,
       temp: convertTempValue(current.temperature_2m, units).toFixed(1),
       unit: getTempUnitSymbol(units),
-      condition: wmo.label,
+      condition: widgetCondition,
       feelsLike: `Sensación ${formatTemp(current.apparent_temperature, units, 1)}`,
       maxTemp: `↑ Máx ${formatTemp(tMaxC, units, 0)}`,
       minTemp: `↓ Mín ${formatTemp(tMinC, units, 0)}`,
@@ -489,7 +533,20 @@ export function App() {
       unitSystem: units,
       updatedAt: lastUpdatedLabel,
     });
-  }, [location, bundle, trend, consensus, units, lastUpdatedLabel]);
+  }, [location, bundle, trend, consensus, units, lastUpdatedLabel, minutelyNowcast]);
+
+  const handleShareCurrentWeather = async () => {
+    if (!location || !bundle || !trend || !consensus) return;
+    const msg = await shareWeatherReport({
+      location,
+      bundle,
+      trend,
+      consensus,
+      units,
+      lastUpdatedLabel,
+    });
+    setNoticeMsg(msg);
+  };
 
   const handlePinWidget = async () => {
     const res = await pinNativeWeatherWidget();
@@ -634,13 +691,19 @@ export function App() {
                     diagnosis={diagnosis}
                     units={units}
                     lastUpdatedLabel={lastUpdatedLabel}
+                    favoritesCount={savedLocations.length}
+                    activeFavoriteIndex={activeFavoriteIndex}
+                    onCycleFavorite={handleCycleFavorite}
+                    onShareWeather={handleShareCurrentWeather}
                     onJumpToModels={() => {
                       triggerHaptic('light');
                       handleChangeTab('models');
                     }}
                     onPinWidget={handlePinWidget}
                   />
+                  {minutelyNowcast && <MinutelyRainBanner nowcast={minutelyNowcast} />}
                   <HourlyForecastChart forecast={bundle.forecast} units={units} />
+                  <LifestyleIndicesCard items={lifestyleIndices} />
                 </>
               )}
 
@@ -805,7 +868,7 @@ export function App() {
                     </div>
 
                     <div className="models-footnote">
-                      AtmósferaPro v2.1.1 · Widget Barra Térmica + Refresco 28dp + WorkManager.
+                      AtmósferaPro v2.2.0 · Nowcast 15m + Índices + Widgets 4x2 y 4x1 · OTA activa.
                     </div>
                   </section>
                 </>
@@ -826,6 +889,7 @@ export function App() {
           open={searchModalOpen}
           currentLocation={location}
           savedLocations={savedLocations}
+          units={units}
           onClose={() => setSearchModalOpen(false)}
           onSelectLocation={(loc) => {
             setNoticeMsg(null);

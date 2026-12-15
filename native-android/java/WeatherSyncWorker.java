@@ -132,6 +132,7 @@ public class WeatherSyncWorker extends Worker {
             String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + latStr
                     + "&longitude=" + lonStr
                     + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+                    + "&minutely_15=precipitation"
                     + "&hourly=pressure_msl,precipitation_probability,precipitation"
                     + "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
 
@@ -216,6 +217,8 @@ public class WeatherSyncWorker extends Worker {
             int dirIdx = (int) (Math.round((((windDeg % 360) + 360) % 360) / 22.5) % 16);
 
             String[] wmoInfo = mapWmo(wmoCode);
+            String nowcastLabel = computeMinutelyAlert(json.optJSONObject("minutely_15"), currentIso, precipMm);
+            String displayCondition = (nowcastLabel != null && !nowcastLabel.isEmpty()) ? nowcastLabel : wmoInfo[0];
             String nowTime = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
 
             prefs.edit()
@@ -224,7 +227,7 @@ public class WeatherSyncWorker extends Worker {
                     .putString("longitude", lonStr)
                     .putString("temp", tempStr)
                     .putString("unit", unitSym)
-                    .putString("condition", wmoInfo[0])
+                    .putString("condition", displayCondition)
                     .putString("iconKey", wmoInfo[1])
                     .putInt("isDay", isDay)
                     .putString("feelsLike", feelsStr)
@@ -263,6 +266,44 @@ public class WeatherSyncWorker extends Worker {
             WeatherWidgetProvider.refreshAllWidgets(appCtx, false);
             return getRunAttemptCount() < 2 ? Result.retry() : Result.failure();
         }
+    }
+
+    private static String computeMinutelyAlert(JSONObject minutely15, String currentIso, double currentPrecipMm) {
+        if (minutely15 == null) return null;
+        JSONArray mTimes = minutely15.optJSONArray("time");
+        JSONArray mPrecip = minutely15.optJSONArray("precipitation");
+        if (mTimes == null || mPrecip == null || mTimes.length() < 4) return null;
+
+        int startIdx = 0;
+        if (currentIso != null && currentIso.length() >= 15) {
+            String hourPrefix = currentIso.substring(0, 13);
+            for (int i = 0; i < mTimes.length(); i++) {
+                if (mTimes.optString(i, "").startsWith(hourPrefix)) {
+                    startIdx = i;
+                    break;
+                }
+            }
+        }
+
+        int count = Math.min(8, mPrecip.length() - startIdx);
+        if (count < 2) return null;
+
+        double first = Math.max(currentPrecipMm, mPrecip.optDouble(startIdx, 0.0));
+        if (first >= 0.1) {
+            for (int k = 1; k < count; k++) {
+                if (mPrecip.optDouble(startIdx + k, 0.0) < 0.1) {
+                    return "☔ Amaina en ~" + (k * 15) + " min";
+                }
+            }
+            return null;
+        }
+
+        for (int k = 1; k < count; k++) {
+            if (mPrecip.optDouble(startIdx + k, 0.0) >= 0.1) {
+                return "☔ Lluvia en ~" + (k * 15) + " min";
+            }
+        }
+        return null;
     }
 
     private static int findCurrentHourIndex(JSONArray times, String currentIso) {

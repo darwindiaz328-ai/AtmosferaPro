@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Luna creciente luminosa posterior -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M23.5,8.5A9.2,9.2 0,1 0,29.5 21.8A7.4,7.4 0,0 1,23.5 8.5Z" />
+    <path
+        android:fillColor="#BAE6FD"
+        android:pathData="M31.5,10.5A1.1,1.1 0,1 0,32.6 11.6A1.1,1.1 0,0 0,31.5 10.5Z" />
+    <!-- Nube frontal volumétrica -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M15.8,36.5H34.2A7.2,7.2 0,0 0,34.8 22.2A9.8,9.8 0,0 0,15.8 20.2A6.6,6.6 0,0 0,15.8 36.5Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M16.2,34.8H33.9A6.6,6.6 0,0 0,34.4 21.7A9.4,9.4 0,0 0,16.2 19.8A6.1,6.1 0,0 0,16.2 34.8Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:fillAlpha="0.75"
+        android:pathData="M17.8,29.5A5.8,5.8 0,0 1,25.0 18.2A7.8,7.8 0,0 1,32.8 24.0A4.6,4.6 0,0 1,30.8 29.8H17.8Z" />
+</vector>

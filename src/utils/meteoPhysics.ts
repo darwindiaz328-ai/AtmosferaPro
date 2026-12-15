@@ -1,6 +1,9 @@
 import type {
   BarometricTrend,
+  ForecastMinutely15,
+  LifestyleIndexItem,
   LocationInfo,
+  MinutelyNowcastInfo,
   ModelConsensus,
   ModelSummary,
   MoonPhaseInfo,
@@ -972,4 +975,271 @@ export function generateWeatherBulletin(
   ];
 
   return lines.join('\n');
+}
+
+export function computeHourIsDay(
+  hourIso: string,
+  sunrises: string[] = [],
+  sunsets: string[] = []
+): number {
+  const datePrefix = hourIso.slice(0, 10);
+  const rise = sunrises.find((s) => s && s.startsWith(datePrefix));
+  const set = sunsets.find((s) => s && s.startsWith(datePrefix));
+  if (rise && set) {
+    return hourIso >= rise && hourIso < set ? 1 : 0;
+  }
+  const hh = Number(hourIso.slice(11, 13));
+  if (Number.isFinite(hh)) {
+    return hh >= 6 && hh < 18 ? 1 : 0;
+  }
+  return 1;
+}
+
+export function evaluateMinutelyNowcast(
+  minutely15: ForecastMinutely15 | undefined,
+  currentTimeIso: string,
+  currentPrecipMm = 0
+): MinutelyNowcastInfo {
+  const empty: MinutelyNowcastInfo = {
+    hasRain: false,
+    isRainingNow: false,
+    minutesToStart: null,
+    headline: '',
+    subline: '',
+    widgetAlert: '',
+    slots: [],
+  };
+
+  if (!minutely15?.time?.length || !minutely15?.precipitation?.length) {
+    return empty;
+  }
+
+  const targetMs = new Date(currentTimeIso).getTime();
+  let startIdx = 0;
+  let bestDiff = Infinity;
+  for (let i = 0; i < minutely15.time.length; i++) {
+    const ms = new Date(minutely15.time[i]).getTime();
+    const diff = Math.abs(ms - targetMs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      startIdx = i;
+    }
+  }
+
+  const windowCount = Math.min(8, minutely15.time.length - startIdx);
+  if (windowCount < 2) return empty;
+
+  const rawValues: number[] = [];
+  const labels: string[] = [];
+  for (let k = 0; k < windowCount; k++) {
+    const idx = startIdx + k;
+    const val = Number(minutely15.precipitation[idx] ?? 0);
+    rawValues.push(Number.isFinite(val) && val > 0 ? val : 0);
+    labels.push(k === 0 ? 'Ahora' : `+${k * 15}m`);
+  }
+
+  if (currentPrecipMm > 0 && rawValues[0] === 0) {
+    rawValues[0] = currentPrecipMm;
+  }
+
+  const maxMm = Math.max(0.8, ...rawValues);
+  const wetIndices = rawValues
+    .map((v, i) => (v >= 0.1 ? i : -1))
+    .filter((i) => i >= 0);
+
+  if (wetIndices.length === 0) {
+    return empty;
+  }
+
+  const slots = rawValues.map((mm, i) => ({
+    timeLabel: labels[i],
+    mm,
+    pctHeight: mm >= 0.05 ? Math.max(16, Math.round((mm / maxMm) * 100)) : 6,
+  }));
+
+  const isRainingNow = rawValues[0] >= 0.1;
+  const total2h = rawValues.reduce((a, b) => a + b, 0);
+
+  if (isRainingNow) {
+    let clearIdx = -1;
+    for (let i = 1; i < rawValues.length; i++) {
+      if (rawValues[i] < 0.1) {
+        clearIdx = i;
+        break;
+      }
+    }
+    const headline =
+      clearIdx > 0
+        ? `Precipitación activa · amaina en ~${clearIdx * 15} min`
+        : 'Precipitación continua durante las próximas 2 h';
+    const widgetAlert =
+      clearIdx > 0 ? `☔ Amaina en ~${clearIdx * 15} min` : '☔ Lluvia continua (2h)';
+    return {
+      hasRain: true,
+      isRainingNow: true,
+      minutesToStart: 0,
+      headline,
+      subline: `Acumulado estimado próx. 2 h: ${total2h.toFixed(1)} mm (resolución 15 min)`,
+      widgetAlert,
+      slots,
+    };
+  }
+
+  const firstWet = wetIndices[0];
+  const minsToStart = firstWet * 15;
+  const durationMins = wetIndices.length * 15;
+  return {
+    hasRain: true,
+    isRainingNow: false,
+    minutesToStart: minsToStart,
+    headline: `Lluvia estimada en ~${minsToStart} min`,
+    subline: `Ventana húmeda de ~${durationMins} min · acumulado ~${total2h.toFixed(1)} mm`,
+    widgetAlert: `☔ Lluvia en ~${minsToStart} min`,
+    slots,
+  };
+}
+
+export function evaluateLifestyleIndices(bundle: WeatherDataBundle): LifestyleIndexItem[] {
+  const { current, hourly } = bundle.forecast;
+  const idx = findCurrentHourIndex(hourly.time, current.time);
+  const vis = hourly.visibility[idx] ?? 10000;
+  const uv = hourly.uv_index[idx] ?? 0;
+  const gust = current.wind_gusts_10m;
+  const rain = current.precipitation;
+  const apparent = current.apparent_temperature;
+  const hum = current.relative_humidity_2m;
+  const rad = hourly.shortwave_radiation[idx] ?? 0;
+  const usAqi = bundle.airQuality?.current?.us_aqi ?? 35;
+  const dust = bundle.airQuality?.current?.dust ?? 0;
+
+  let maxPop6h = 0;
+  let sumRain6h = 0;
+  for (let k = 0; k < 6 && idx + k < hourly.time.length; k++) {
+    maxPop6h = Math.max(maxPop6h, hourly.precipitation_probability[idx + k] ?? 0);
+    sumRain6h += hourly.precipitation[idx + k] ?? 0;
+  }
+
+  // 1. Conducción
+  let driving: LifestyleIndexItem;
+  if (vis < 2500 || rain >= 5 || gust >= 55 || current.weather_code >= 95) {
+    driving = {
+      id: 'driving',
+      title: 'Conducción en vía',
+      status: 'Precaución alta',
+      level: 'poor',
+      detail: vis < 2500 ? 'Visibilidad reducida en ruta' : 'Pavimento mojado o ráfagas fuertes',
+    };
+  } else if (vis < 6000 || rain >= 0.8 || gust >= 38) {
+    driving = {
+      id: 'driving',
+      title: 'Conducción en vía',
+      status: 'Atención',
+      level: 'caution',
+      detail: rain >= 0.8 ? 'Calzada húmeda, aumente distancia' : 'Viento lateral moderado',
+    };
+  } else {
+    driving = {
+      id: 'driving',
+      title: 'Conducción en vía',
+      status: 'Óptima',
+      level: 'optimal',
+      detail: 'Buena visibilidad y pavimento estable',
+    };
+  }
+
+  // 2. Aire libre y deporte
+  let outdoor: LifestyleIndexItem;
+  if (rain >= 1.5 || current.weather_code >= 95 || apparent >= 37 || usAqi >= 115) {
+    outdoor = {
+      id: 'outdoor',
+      title: 'Deporte / Exterior',
+      status: 'Desfavorable',
+      level: 'poor',
+      detail:
+        usAqi >= 115
+          ? `Aire cargado (AQI ${Math.round(usAqi)})`
+          : apparent >= 37
+          ? 'Estrés térmico elevado, hidrátese'
+          : 'Lluvia o actividad convectiva activa',
+    };
+  } else if (apparent >= 32 || uv >= 8 || usAqi >= 75 || maxPop6h >= 55) {
+    outdoor = {
+      id: 'outdoor',
+      title: 'Deporte / Exterior',
+      status: 'Moderado',
+      level: 'caution',
+      detail:
+        uv >= 8
+          ? `UV alto (${uv.toFixed(0)}), use protector`
+          : apparent >= 32
+          ? 'Bochorno moderado, prefiera sombra'
+          : 'Posible chubasco aislado',
+    };
+  } else {
+    outdoor = {
+      id: 'outdoor',
+      title: 'Deporte / Exterior',
+      status: 'Ideal',
+      level: 'optimal',
+      detail: 'Confort térmico y aire limpio',
+    };
+  }
+
+  // 3. Paraguas
+  let umbrella: LifestyleIndexItem;
+  if (rain >= 0.3 || maxPop6h >= 65 || sumRain6h >= 2.0) {
+    umbrella = {
+      id: 'umbrella',
+      title: 'Paraguas (6 h)',
+      status: 'Necesario',
+      level: 'poor',
+      detail: `Prob. ${Math.round(maxPop6h)}% · ~${sumRain6h.toFixed(1)} mm esperados`,
+    };
+  } else if (maxPop6h >= 35 || sumRain6h >= 0.4) {
+    umbrella = {
+      id: 'umbrella',
+      title: 'Paraguas (6 h)',
+      status: 'Preventivo',
+      level: 'caution',
+      detail: `Probabilidad media (${Math.round(maxPop6h)}%)`,
+    };
+  } else {
+    umbrella = {
+      id: 'umbrella',
+      title: 'Paraguas (6 h)',
+      status: 'No requerido',
+      level: 'optimal',
+      detail: `Baja probabilidad (${Math.round(maxPop6h)}%)`,
+    };
+  }
+
+  // 4. Secado y ventilación
+  let drying: LifestyleIndexItem;
+  if (rain >= 0.2 || maxPop6h >= 60 || hum >= 86 || dust >= 55) {
+    drying = {
+      id: 'drying',
+      title: 'Secado y Aire',
+      status: 'Lento / Interior',
+      level: 'poor',
+      detail: dust >= 55 ? 'Polvo en suspensión elevado' : 'Alta humedad o riesgo de lluvia',
+    };
+  } else if (hum <= 68 && (rad >= 220 || current.wind_speed_10m >= 10)) {
+    drying = {
+      id: 'drying',
+      title: 'Secado y Aire',
+      status: 'Rápido',
+      level: 'optimal',
+      detail: 'Buena radiación y ventilación natural',
+    };
+  } else {
+    drying = {
+      id: 'drying',
+      title: 'Secado y Aire',
+      status: 'Normal',
+      level: 'caution',
+      detail: `Humedad ${Math.round(hum)}% · ventilación moderada`,
+    };
+  }
+
+  return [driving, outdoor, umbrella, drying];
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, Layers, Pause, Play } from 'lucide-react';
+import { CircleDot, Crosshair, Layers, Pause, Play } from 'lucide-react';
 import type { LocationInfo, RainViewerFrame, RainViewerResponse } from '../types/weather';
 
 interface RadarMapProps {
@@ -40,9 +40,11 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const radarLayerRef = useRef<L.TileLayer | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
+  const ringsRef = useRef<L.LayerGroup | null>(null);
 
   const [baseMode, setBaseMode] = useState<BaseMapMode>('dark');
   const [playing, setPlaying] = useState(false);
+  const [showRings, setShowRings] = useState(true);
 
   const frames: Array<RainViewerFrame & { kind: 'past' | 'nowcast' }> = useMemo(() => {
     if (!rainViewer?.radar) return [];
@@ -88,9 +90,25 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       .bindTooltip(`${location.name}`, { direction: 'top' })
       .addTo(map);
 
+    const ringsGroup = L.layerGroup().addTo(map);
+    [10, 25, 50].forEach((km) => {
+      L.circle([lat, lon], {
+        radius: km * 1000,
+        color: '#38bdf8',
+        weight: 1,
+        opacity: 0.34,
+        fillOpacity: 0,
+        dashArray: '4 6',
+        interactive: false,
+      })
+        .bindTooltip(`${km} km`, { permanent: false, direction: 'right' })
+        .addTo(ringsGroup);
+    });
+
     mapRef.current = map;
     baseLayerRef.current = baseLayer;
     markerRef.current = marker;
+    ringsRef.current = ringsGroup;
 
     const resizeTimer1 = window.setTimeout(() => map.invalidateSize(), 150);
     const resizeTimer2 = window.setTimeout(() => map.invalidateSize(), 450);
@@ -105,6 +123,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       window.clearTimeout(resizeTimer1);
       window.clearTimeout(resizeTimer2);
       ro?.disconnect();
+      ringsRef.current = null;
       radarLayerRef.current = null;
       baseLayerRef.current = null;
       markerRef.current = null;
@@ -124,14 +143,32 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.setView([location.latitude, location.longitude], Math.max(map.getZoom(), 7), {
+    const lat = Number.isFinite(location.latitude) ? location.latitude : 10.4806;
+    const lon = Number.isFinite(location.longitude) ? location.longitude : -66.9036;
+    map.setView([lat, lon], Math.max(map.getZoom(), 7), {
       animate: true,
     });
     if (markerRef.current) {
-      markerRef.current.setLatLng([location.latitude, location.longitude]);
+      markerRef.current.setLatLng([lat, lon]);
       markerRef.current.setTooltipContent(`${location.name}`);
     }
-  }, [location.latitude, location.longitude, location.name]);
+    if (ringsRef.current) {
+      ringsRef.current.clearLayers();
+      if (showRings) {
+        [10, 25, 50].forEach((km) => {
+          L.circle([lat, lon], {
+            radius: km * 1000,
+            color: '#38bdf8',
+            weight: 1,
+            opacity: 0.34,
+            fillOpacity: 0,
+            dashArray: '4 6',
+            interactive: false,
+          }).addTo(ringsRef.current!);
+        });
+      }
+    }
+  }, [location.latitude, location.longitude, location.name, showRings]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -210,15 +247,27 @@ export const RadarMap: React.FC<RadarMapProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          className="btn-ghost btn-sm radar-glass-bar"
-          onClick={() => mapRef.current?.setView([location.latitude, location.longitude], 7, { animate: true })}
-          title="Recentrar mapa en la zona"
-        >
-          <Crosshair size={14} className="text-sky" />
-          <span>Centrar</span>
-        </button>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            className={`btn-ghost btn-sm radar-glass-bar ${showRings ? 'ring-btn-active' : ''}`}
+            onClick={() => setShowRings((v) => !v)}
+            title="Mostrar/ocultar anillos de distancia 10, 25 y 50 km"
+          >
+            <CircleDot size={13} className="text-sky" />
+            <span>10–50 km</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-ghost btn-sm radar-glass-bar"
+            onClick={() => mapRef.current?.setView([location.latitude, location.longitude], 7, { animate: true })}
+            title="Recentrar mapa en la zona"
+          >
+            <Crosshair size={14} className="text-sky" />
+            <span>Centrar</span>
+          </button>
+        </div>
       </div>
 
       {/* Controles flotantes inferiores */}

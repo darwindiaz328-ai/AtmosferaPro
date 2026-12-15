@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atmosferapro-shell-v2.1.1';
+const CACHE_NAME = 'atmosferapro-shell-v2.2.0';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

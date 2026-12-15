@@ -61,20 +61,24 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
-        if (ids == null || ids.length == 0) return;
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
-        views.setTextViewText(R.id.widget_status_pill, "Actualizando…");
-        views.setTextColor(R.id.widget_status_pill, Color.parseColor("#7DD3FC"));
-        for (int id : ids) {
-            manager.partiallyUpdateAppWidget(id, views);
+        if (ids != null && ids.length > 0) {
+            RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
+            views.setTextViewText(R.id.widget_status_pill, "Actualizando…");
+            views.setTextColor(R.id.widget_status_pill, Color.parseColor("#7DD3FC"));
+            for (int id : ids) {
+                manager.partiallyUpdateAppWidget(id, views);
+            }
         }
+        int[] compactIds = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetCompactProvider.class));
+        WeatherWidgetCompactProvider.showCompactRefreshing(context, manager, compactIds);
     }
 
     public static boolean hasActiveWidgets(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return false;
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
-        return ids != null && ids.length > 0;
+        int[] compactIds = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetCompactProvider.class));
+        return (ids != null && ids.length > 0) || (compactIds != null && compactIds.length > 0);
     }
 
     private static PendingIntent getRefreshPendingIntent(Context context) {
@@ -108,10 +112,19 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetProvider.class));
-        for (int id : ids) {
-            updateAppWidgetView(context, manager, id);
+        if (ids != null) {
+            for (int id : ids) {
+                updateAppWidgetView(context, manager, id);
+            }
         }
-        if (ids.length > 0) {
+        int[] compactIds = manager.getAppWidgetIds(new ComponentName(context, WeatherWidgetCompactProvider.class));
+        if (compactIds != null) {
+            for (int id : compactIds) {
+                WeatherWidgetCompactProvider.updateCompactWidgetView(context, manager, id);
+            }
+        }
+        int total = (ids != null ? ids.length : 0) + (compactIds != null ? compactIds.length : 0);
+        if (total > 0) {
             scheduleAllRefresh(context);
             if (fetchRemote) {
                 WeatherSyncWorker.enqueueImmediate(context);
@@ -173,6 +186,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_temp, temp);
         views.setTextViewText(R.id.widget_unit, unit);
         views.setTextViewText(R.id.widget_condition, condition);
+        views.setTextColor(
+                R.id.widget_condition,
+                condition.startsWith("☔") ? Color.parseColor("#7DD3FC") : Color.parseColor("#FFFFFF")
+        );
         views.setTextViewText(R.id.widget_feels, feelsLike);
         views.setTextViewText(R.id.widget_min, minShort);
         views.setTextViewText(R.id.widget_max, maxShort);
@@ -204,12 +221,12 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         manager.updateAppWidget(appWidgetId, views);
     }
 
-    private static int resolveIconRes(String iconKey, int isDay) {
+    public static int resolveIconRes(String iconKey, int isDay) {
         if ("sun".equals(iconKey)) {
             return isDay == 1 ? R.drawable.ic_wx_sun : R.drawable.ic_wx_moon;
         }
         if ("partly-cloudy".equals(iconKey)) {
-            return R.drawable.ic_wx_partly;
+            return isDay == 1 ? R.drawable.ic_wx_partly : R.drawable.ic_wx_partly_night;
         }
         if ("cloud".equals(iconKey)) {
             return R.drawable.ic_wx_cloud;
